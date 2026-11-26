@@ -58,13 +58,44 @@ def parse_mods(path) -> list:
     return mods
 
 
-def can_roll(weights, base_tags) -> bool:
+def deciding_weight(weights, base_tags):
     """PoE rule: walk the mod's weight keys in order; the first key the base
-    has decides. A positive weight means it can roll there."""
+    has decides. Returns (key, weight) for that key, or None if none match."""
     for key, value in weights:
         if key in base_tags:
-            return value > 0
-    return False
+            return key, value
+    return None
+
+
+def can_roll(weights, base_tags) -> bool:
+    """True if the deciding weight is positive."""
+    decided = deciding_weight(weights, base_tags)
+    return bool(decided and decided[1] > 0)
+
+
+# Desecration: which lord or bone a desecrated modifier comes from.
+# The Altered Collarbone adds the "breach_desecration" tag to the item it's
+# used on (amulets, rings and belts), so that tag never appears on a base.
+COLLARBONE_TAG = "breach_desecration"
+COLLARBONE_ITEM_TYPES = {"Amulet", "Ring", "Belt"}
+
+
+def desecration_title(mod) -> str:
+    keys = {k for k, _ in mod["weights"]}
+    name = f"{mod['id']} {mod.get('affix') or ''}".lower()
+    if COLLARBONE_TAG in keys:
+        return "Altered Collarbone"
+    for lord in ("Amanamu", "Kurgal", "Ulaman"):
+        if lord.lower() in name or f"{lord.lower()}_mod" in keys:
+            return lord
+    return "Abyss"
+
+
+def desecration_tags(base) -> set:
+    """A base's tags as a desecration sees them (the Collarbone adds its tag)."""
+    if base["type"] in COLLARBONE_ITEM_TYPES:
+        return base["tags"] | {COLLARBONE_TAG}
+    return base["tags"]
 
 
 # ------------------------------------------------------------------ bases
@@ -83,7 +114,9 @@ def parse_bases(directory) -> list:
                 "name": name,
                 "type": _field(body, "type") or path.stem.title(),
                 "tags": set(re.findall(r"(\w+)\s*=\s*true", _braced(body, "tags"))),
-                "implicits": [l.strip() for l in implicit.split("\n") if l.strip()],
+                # Some bases list alternative implicits as {variant:N}lines;
+                # each one is a possible implicit, so keep them all, minus the markup.
+                "implicits": [strip_markup(l)[0] for l in implicit.split("\n") if l.strip()],
             })
     return bases
 
@@ -98,15 +131,23 @@ _META_PREFIXES = (
 )
 
 
-def parse_unique_block(block: str):
-    """Parse one [[ ... ]] unique block. Keeps only the current variant's lines."""
+def parse_unique_block(block: str, base_names=None):
+    """Parse one [[ ... ]] unique block. Keeps only the current variant's lines.
+
+    A unique can list several bases, one per variant, e.g.
+        {variant:1,2}Plated Mace
+        {variant:3}Marching Mace
+    and they may come after metadata lines like "Variant:" or "Source:".
+    With base_names (every known base), those lines are recognised as bases
+    instead of being mistaken for modifiers.
+    """
     lines = [l.strip() for l in block.strip().splitlines() if l.strip()]
     if len(lines) < 2:
         return None
-    name, base, rest = lines[0], lines[1], lines[2:]
+    name, rest = lines[0], lines[1:]
 
     variant_count, selected, implicit_count = 0, None, 0
-    body = []
+    body, base_candidates = [], []
     for line in rest:
         if line.startswith("Variant:"):
             variant_count += 1
@@ -115,9 +156,25 @@ def parse_unique_block(block: str):
         elif line.startswith("Implicits:"):
             implicit_count = int(line.split(":", 1)[1].strip() or 0)
         elif not line.startswith(_META_PREFIXES):
-            body.append(line)
+            clean, variants = strip_markup(line)
+            if base_names is None:
+                is_base = not base_candidates and not body  # first content line
+            else:
+                is_base = clean in base_names
+            if is_base and not body:  # bases come before any modifier line
+                base_candidates.append((clean, variants))
+            else:
+                body.append(line)
 
     current = selected or variant_count  # PoB lists the newest variant last
+
+    if not base_candidates and body:
+        # Base not in our data: by PoB's format it's still the first content line.
+        base_candidates.append(strip_markup(body.pop(0)))
+    if not base_candidates:
+        return None
+    base = next((b for b, v in base_candidates if v is None or current in v),
+                base_candidates[-1][0])
     kept = []
     for line in body:
         clean, variants = strip_markup(line)
@@ -133,13 +190,13 @@ def parse_unique_block(block: str):
     }
 
 
-def parse_uniques(directory) -> list:
+def parse_uniques(directory, base_names=None) -> list:
     """Parse Data/Uniques/*.lua (top level only; Special/ is generated data)."""
     uniques = []
     for path in sorted(Path(directory).glob("*.lua")):
         text = path.read_text(encoding="utf-8")
         for block in re.findall(r"\[\[(.*?)\]\]", text, re.S):
-            parsed = parse_unique_block(block)
+            parsed = parse_unique_block(block, base_names)
             if parsed:
                 uniques.append(parsed)
     return uniques

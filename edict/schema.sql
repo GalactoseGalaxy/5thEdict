@@ -10,7 +10,8 @@ DROP TABLE IF EXISTS sources;
 CREATE TABLE modifiers (
     id          serial PRIMARY KEY,
     key         text NOT NULL UNIQUE,          -- stable id built by the loader
-    kind        text NOT NULL,                 -- affix | implicit | unique | passive
+    kind        text NOT NULL,                 -- affix | genesis | desecrated | corrupted | implicit | unique | passive
+    origin      text,                          -- Genesis branch (Minion, Caster) or desecration (Amanamu, Altered Collarbone...)
     game_id     text,                          -- PoB/game id, affixes only
     affix_type  text,                          -- Prefix | Suffix, affixes only
     level       integer,                       -- required item level, affixes only

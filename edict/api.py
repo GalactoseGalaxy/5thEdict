@@ -39,10 +39,27 @@ def health(conn=Depends(get_conn)):
     return {"status": "ok", "modifiers": count}
 
 
+@app.get("/item-types")
+def item_types(conn=Depends(get_conn)) -> list[str]:
+    """All item types, for the search page's item type suggestions."""
+    return search_module.item_types(conn)
+
+
+@app.get("/suggest")
+def suggest(
+    q: str = Query(..., min_length=2, max_length=200),
+    limit: int = Query(10, ge=1, le=25),
+    conn=Depends(get_conn),
+) -> list[str]:
+    """Modifier names that contain the text typed so far, for autocomplete."""
+    return search_module.suggest(conn, q, limit)
+
+
 @app.get("/search")
 def search(
     q: str = Query(..., min_length=2, max_length=200, description="Modifier text, e.g. 'minion skills'"),
-    kind: Optional[Literal["affix", "implicit", "unique", "passive"]] = None,
+    kind: Optional[Literal["affix", "genesis", "desecrated", "corrupted",
+                           "implicit", "unique", "passive"]] = None,
     item_type: Optional[str] = Query(None, max_length=50, description="Only modifiers that appear on this item type, e.g. 'Belt'"),
     min_value: Optional[float] = Query(None, description="Only modifiers whose value can reach at least this much"),
     page: int = Query(1, ge=1),

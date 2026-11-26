@@ -13,7 +13,7 @@ Python, FastAPI, PostgreSQL (psycopg 3, plain SQL, pg_trgm), pytest. Hayden runs
 
 ## Plan (levels)
 1. **Done:** loader, schema, `/search`, `/health`, basic search page, tests.
-2. Better search: tune ranking, `GET /modifiers/{id}` with all tiers, more data files (desecrated, corrupted, runes, jewels).
+2. Better search (in progress): **done** — autocomplete (`/suggest`, `/item-types`); all-words matching with fuzzy fallback; results grouped by template with a "ways" breakdown (affix, genesis, desecrated with lord/bone, corrupted, implicit, unique, passive). Next: runes/soul cores, tune ranking, `GET /modifiers/{id}` with all tiers, more data files (desecrated, corrupted, runes, jewels).
 3. Deploy (Render/Railway/Fly.io) with Postgres, CI running tests.
 4. Polish: connection pool, caching, rate limiting, reload-after-patch workflow; later swap PoB data for direct game-file extraction.
 

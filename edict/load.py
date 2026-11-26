@@ -14,7 +14,7 @@ from .db import connect
 
 SCHEMA = Path(__file__).with_name("schema.sql")
 
-MOD_COLUMNS = ("key", "kind", "game_id", "affix_type", "level",
+MOD_COLUMNS = ("key", "kind", "origin", "game_id", "affix_type", "level",
                "text", "template", "min_value", "max_value")
 SOURCE_COLUMNS = ("key", "category", "name", "subtype")
 

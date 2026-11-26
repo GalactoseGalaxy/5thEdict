@@ -1,8 +1,18 @@
 # 5thEdict
 
-Search a Path of Exile 2 modifier and see every item type, unique and passive that has it.
+Search a Path of Exile 2 modifier and see every way to get it.
 
-Type `minion skills` and get back `+# to Level of all Minion Skills` with its value range, how many tiers it has, which item types it can roll on, and which uniques and passives carry it. Search tolerates typos and partial words, and you can filter by modifier kind, item type and minimum value.
+Type `minion skills` and get back `+# to Level of all Minion Skills`, broken down by source:
+
+| Way | Values | Where |
+|---|---|---|
+| Normal affix (suffix, 8 tiers) | 1–5 | Amulet, Helmet, Sceptre |
+| Genesis Tree · Minion | 1–2 | Belt |
+| Desecrated · Amanamu | 1–2 | Focus |
+| Corruption | 1 | Helmet |
+| Unique | 1–3 | Chober Chaber, Trenchtimbre |
+
+Every word you type must appear (in any order); if nothing matches, it falls back to typo-tolerant matching. Both boxes autocomplete, and you can filter by source, item type and minimum value.
 
 ## How it works
 
@@ -12,7 +22,7 @@ Path of Building data files ──► loader ──► Postgres ──► FastAP
                                 edict.load)     trigram index)  /health, /docs)
 ```
 
-1. **Load.** `edict.load` reads Path of Building's data: normal affixes (`ModItem.lua`), item bases and their implicits, uniques, and the passive tree. It converts every modifier into a *template* with the numbers replaced (`+(5-8) to Strength` → `+# to Strength`) plus the value range, works out which bases each affix can roll on, and bulk-loads everything with `COPY`.
+1. **Load.** `edict.load` reads Path of Building's data: normal and Genesis Tree affixes (`ModItem.lua`), desecrated mods (`ModVeiled.lua`), corruptions (`ModCorrupted.lua`), item bases and their implicits, uniques, and the passive tree. It converts every modifier into a *template* with the numbers replaced (`+(5-8) to Strength` → `+# to Strength`) plus the value range, works out which bases each affix can roll on, and bulk-loads everything with `COPY`.
 2. **Store.** Three tables: `modifiers`, `sources` (anything a modifier appears on) and `modifier_sources` linking them, since one modifier appears on many things and one thing has many modifiers.
 3. **Search.** `/search` matches templates with `ILIKE` for partial words and `pg_trgm` word similarity for typos, groups tiers of the same modifier into one result, and summarizes where it appears.
 
@@ -40,6 +50,8 @@ Run the tests with `pytest`. They use a tiny fake data folder, so they don't nee
 | Endpoint | What it does |
 |---|---|
 | `GET /search?q=...` | Search modifiers. Optional: `kind` (affix, implicit, unique, passive), `item_type` (e.g. Belt), `min_value`, `page`, `page_size` |
+| `GET /suggest?q=...` | Modifier names containing the text typed so far (autocomplete) |
+| `GET /item-types` | Every item type, for the item type autocomplete |
 | `GET /health` | Confirms the service and database are up |
 | `GET /docs` | Interactive API docs |
 

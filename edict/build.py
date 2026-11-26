@@ -1,14 +1,25 @@
 """Turn parsed PoB data into database rows.
 
 Three row types, matching the three tables:
-  modifiers         one row per distinct modifier
+  modifiers         one row per distinct modifier and way of getting it
   sources           anything a modifier can appear on (base, unique, passive)
   links             (modifier key, source key) pairs
+
+Modifier kinds (how you get the modifier):
+  affix       normal prefix/suffix               (ModItem.lua)
+  genesis     only through the Genesis Tree      (ModItem.lua, genesis_tree_* tags)
+  desecrated  desecration; origin = lord or bone (ModVeiled.lua)
+  corrupted   Vaal corruption implicit           (ModCorrupted.lua)
+  implicit    a base item's implicit
+  unique      a line on a unique item
+  passive     a passive tree stat
 """
 from pathlib import Path
 
 from . import pob
 from .text import first_range, template
+
+GENESIS_PREFIX = "genesis_tree_"
 
 
 class Rows:
@@ -17,11 +28,11 @@ class Rows:
         self.sources = {}     # key -> row dict
         self.links = set()    # (modifier_key, source_key)
 
-    def add_modifier(self, key, kind, text, game_id=None, affix_type=None, level=None):
+    def add_modifier(self, key, kind, text, game_id=None, affix_type=None, level=None, origin=None):
         if key not in self.modifiers:
             low, high = first_range(text)
             self.modifiers[key] = {
-                "key": key, "kind": kind, "game_id": game_id,
+                "key": key, "kind": kind, "origin": origin, "game_id": game_id,
                 "affix_type": affix_type, "level": level, "text": text,
                 "template": template(text), "min_value": low, "max_value": high,
             }
@@ -35,6 +46,70 @@ class Rows:
 
     def link(self, modifier_key, source_key):
         self.links.add((modifier_key, source_key))
+
+
+def _affix_text(mod):
+    return " / ".join(mod["lines"])
+
+
+def _add_item_mods(rows, mods, bases):
+    """Normal affixes, split by base into normal vs Genesis Tree.
+
+    The same mod can be a normal affix on one base and Genesis-only on
+    another; which tag decided (see pob.deciding_weight) tells them apart.
+    """
+    for mod in mods:
+        text = _affix_text(mod)
+        if not text:
+            continue
+        common = dict(game_id=mod["id"], affix_type=mod["type"], level=mod["level"])
+        linked = False
+        for b in bases:
+            decided = pob.deciding_weight(mod["weights"], b["tags"])
+            if not decided or decided[1] <= 0:
+                continue
+            tag = decided[0]
+            if tag.startswith(GENESIS_PREFIX):
+                branch = tag[len(GENESIS_PREFIX):].replace("_", " ").title()
+                key = rows.add_modifier(f"genesis:{mod['id']}:{branch}", "genesis", text,
+                                        origin=branch, **common)
+            else:
+                key = rows.add_modifier(f"affix:{mod['id']}", "affix", text, **common)
+            rows.link(key, f"base:{b['name']}")
+            linked = True
+        if not linked:
+            # Keep it searchable even though the data doesn't say where it rolls.
+            # Mods named GenesisTree* come from the Genesis Tree even then.
+            if "GenesisTree" in mod["id"]:
+                rows.add_modifier(f"genesis:{mod['id']}", "genesis", text, **common)
+            else:
+                rows.add_modifier(f"affix:{mod['id']}", "affix", text, **common)
+
+
+def _add_desecrated(rows, mods, bases):
+    for mod in mods:
+        text = _affix_text(mod)
+        if not text:
+            continue
+        key = rows.add_modifier(
+            f"desecrated:{mod['id']}", "desecrated", text, game_id=mod["id"],
+            affix_type=mod["type"], level=mod["level"], origin=pob.desecration_title(mod),
+        )
+        for b in bases:
+            if pob.can_roll(mod["weights"], pob.desecration_tags(b)):
+                rows.link(key, f"base:{b['name']}")
+
+
+def _add_corrupted(rows, mods, bases):
+    for mod in mods:
+        text = _affix_text(mod)
+        if not text:
+            continue
+        key = rows.add_modifier(f"corrupted:{mod['id']}", "corrupted", text,
+                                game_id=mod["id"], level=mod["level"])
+        for b in bases:
+            if pob.can_roll(mod["weights"], b["tags"]):
+                rows.link(key, f"base:{b['name']}")
 
 
 def build(pob_dir) -> Rows:
@@ -52,21 +127,14 @@ def build(pob_dir) -> Rows:
         for line in b["implicits"]:
             rows.link(rows.add_modifier(f"implicit:{line}", "implicit", line), src)
 
-    # Normal prefixes/suffixes, linked to every base they can roll on
-    for mod in pob.parse_mods(data / "ModItem.lua"):
-        text = " / ".join(mod["lines"])
-        if not text:
-            continue
-        key = rows.add_modifier(
-            f"affix:{mod['id']}", "affix", text,
-            game_id=mod["id"], affix_type=mod["type"], level=mod["level"],
-        )
-        for b in bases:
-            if pob.can_roll(mod["weights"], b["tags"]):
-                rows.link(key, f"base:{b['name']}")
+    _add_item_mods(rows, pob.parse_mods(data / "ModItem.lua"), bases)
+    if (data / "ModVeiled.lua").exists():
+        _add_desecrated(rows, pob.parse_mods(data / "ModVeiled.lua"), bases)
+    if (data / "ModCorrupted.lua").exists():
+        _add_corrupted(rows, pob.parse_mods(data / "ModCorrupted.lua"), bases)
 
     # Uniques: identical lines on different uniques share one modifier row
-    for u in pob.parse_uniques(data / "Uniques"):
+    for u in pob.parse_uniques(data / "Uniques", base_names=set(base_type)):
         src = rows.add_source(
             f"unique:{u['name']}", "unique", u["name"], base_type.get(u["base"], u["base"]),
         )

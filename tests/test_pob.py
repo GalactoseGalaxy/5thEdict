@@ -3,7 +3,7 @@ from edict import pob
 
 def test_parse_mods(pob_dir):
     mods = {m["id"]: m for m in pob.parse_mods(pob_dir / "Data" / "ModItem.lua")}
-    assert set(mods) == {"Strength1", "Strength2", "MinionLevelBelt", "NoWhere"}
+    assert set(mods) == {"Strength1", "Strength2", "MinionLevelBelt", "EnergyShieldMixed", "GenesisTreeBeltThingCrafted", "NoWhere"}
     s1 = mods["Strength1"]
     assert s1["type"] == "Suffix"
     assert s1["affix"] == "of the Brute"
@@ -26,10 +26,24 @@ def test_parse_bases(pob_dir):
     assert obi["type"] == "Belt"
     assert obi["tags"] == {"belt", "default", "genesis_tree_minion"}
     assert obi["implicits"] == ["(20-30)% increased Rarity of Items found", "Has (1-3) Charm Slot"]
+    # Variant implicits keep every option, without the {variant:N} markup
+    assert bases["Variant Belt"]["implicits"] == [
+        "Grants Skill: Level (1-20) Arctic Armour",
+        "Grants Skill: Level (1-20) Herald of Ash",
+    ]
+
+
+def test_parse_uniques_picks_current_variant_base(pob_dir):
+    uniques = pob.parse_uniques(pob_dir / "Data" / "Uniques",
+                                base_names={"Golden Obi", "Linen Belt"})
+    u = {x["name"]: x for x in uniques}["Shifting Cord"]
+    assert u["base"] == "Golden Obi"
+    # Base lines are not mistaken for modifiers
+    assert u["explicits"] == ["+(9-12) to Strength"]
 
 
 def test_parse_uniques_keeps_current_variant(pob_dir):
-    [u] = pob.parse_uniques(pob_dir / "Data" / "Uniques")
+    u = {x["name"]: x for x in pob.parse_uniques(pob_dir / "Data" / "Uniques")}["Byrnabas"]
     assert u["name"] == "Byrnabas"
     assert u["base"] == "Wide Belt"
     assert u["implicits"] == ["Has (1-3) Charm Slot"]

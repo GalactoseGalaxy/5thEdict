@@ -1,5 +1,30 @@
 from edict.build import build
-from edict.search import summarize_sources
+from edict.search import build_ways, summarize_sources
+
+
+def test_build_ways_groups_by_kind_origin_and_affix_type():
+    mods = [
+        {"id": 1, "kind": "affix", "origin": None, "affix_type": "Suffix", "min_value": 1, "max_value": 1},
+        {"id": 2, "kind": "affix", "origin": None, "affix_type": "Suffix", "min_value": 2, "max_value": 2},
+        {"id": 3, "kind": "desecrated", "origin": "Amanamu", "affix_type": "Suffix", "min_value": 1, "max_value": 2},
+        {"id": 4, "kind": "genesis", "origin": "Minion", "affix_type": "Suffix", "min_value": 1, "max_value": 2},
+        {"id": 5, "kind": "unique", "origin": None, "affix_type": None, "min_value": 1, "max_value": 2},
+    ]
+    sources = {
+        1: [("base", "Jade Amulet", "Amulet")],
+        2: [("base", "Iron Hat", "Helmet")],
+        3: [("base", "Crystal Focus", "Focus")],
+        4: [("base", "Golden Obi", "Belt")],
+        5: [("unique", "Trenchtimbre", "Sceptre")],
+    }
+    ways = build_ways(mods, sources)
+    assert [(w["kind"], w["origin"]) for w in ways] == [
+        ("affix", None), ("genesis", "Minion"), ("desecrated", "Amanamu"), ("unique", None),
+    ]
+    normal = ways[0]
+    assert (normal["min_value"], normal["max_value"], normal["tiers"]) == (1, 2, 2)
+    assert normal["item_types"] == ["Amulet", "Helmet"]
+    assert ways[3]["uniques"] == [{"name": "Trenchtimbre", "item_type": "Sceptre"}]
 
 
 def test_affixes_link_only_to_bases_they_roll_on(pob_dir):
@@ -7,11 +32,41 @@ def test_affixes_link_only_to_bases_they_roll_on(pob_dir):
     links = rows.links
     assert ("affix:Strength1", "base:Golden Obi") in links
     assert ("affix:Strength1", "base:Linen Belt") in links
-    # Genesis-tree mod only rolls on the base with that tag
-    assert ("affix:MinionLevelBelt", "base:Golden Obi") in links
-    assert ("affix:MinionLevelBelt", "base:Linen Belt") not in links
+    # Genesis-tree mod only rolls on the base with that tag, and is labelled Genesis
+    assert ("genesis:MinionLevelBelt:Minion", "base:Golden Obi") in links
+    assert not any(s == "base:Linen Belt" for m, s in links if "MinionLevelBelt" in m)
+    assert "affix:MinionLevelBelt" not in rows.modifiers
+    assert rows.modifiers["genesis:MinionLevelBelt:Minion"]["origin"] == "Minion"
     # A mod with zero weight everywhere is kept but linked to nothing
     assert not any(m == "affix:NoWhere" for m, _ in links)
+
+
+def test_same_mod_can_be_normal_on_one_base_and_genesis_on_another(pob_dir):
+    rows = build(pob_dir)
+    # Golden Obi has genesis_tree_minion, which is checked first -> Genesis
+    assert ("genesis:EnergyShieldMixed:Minion", "base:Golden Obi") in rows.links
+    # Linen Belt only matches "belt" -> normal affix
+    assert ("affix:EnergyShieldMixed", "base:Linen Belt") in rows.links
+    assert ("affix:EnergyShieldMixed", "base:Golden Obi") not in rows.links
+
+
+def test_desecrated_mods_get_titles_and_collarbone_rule(pob_dir):
+    rows = build(pob_dir)
+    charms = rows.modifiers["desecrated:AbyssModBeltAmanamuPrefixCharms"]
+    assert charms["kind"] == "desecrated" and charms["origin"] == "Amanamu"
+    archon = "desecrated:GenesisTreeBeltArchonUndeathOnOfferingUse"
+    assert rows.modifiers[archon]["origin"] == "Altered Collarbone"
+    # The Collarbone works on amulets, rings and belts; this mod zeroes amulets and rings
+    archon_bases = {s for m, s in rows.links if m == archon}
+    assert "base:Golden Obi" in archon_bases
+    assert "base:Jade Amulet" not in archon_bases
+
+
+def test_corrupted_mods(pob_dir):
+    rows = build(pob_dir)
+    key = "corrupted:CorruptionBeltStrength"
+    assert rows.modifiers[key]["kind"] == "corrupted"
+    assert ("corrupted:CorruptionBeltStrength", "base:Linen Belt") in rows.links
 
 
 def test_modifier_rows_have_template_and_range(pob_dir):
@@ -53,3 +108,9 @@ def test_summarize_sources():
     assert summary["item_types"] == ["Belt", "Ring"]
     assert summary["uniques"] == [{"name": "Byrnabas", "item_type": "Belt"}]
     assert summary["passives"][0] == {"name": "Strength", "type": "Small", "count": 2}
+
+
+def test_unlinked_genesis_named_mods_stay_genesis(pob_dir):
+    rows = build(pob_dir)
+    assert rows.modifiers["genesis:GenesisTreeBeltThingCrafted"]["kind"] == "genesis"
+    assert "affix:GenesisTreeBeltThingCrafted" not in rows.modifiers

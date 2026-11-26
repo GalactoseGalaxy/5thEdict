@@ -23,6 +23,12 @@
   .meta { color:var(--muted); font-size:13px; white-space:nowrap; }
   .where { margin-top:6px; font-size:14px; color:var(--muted); }
   .where b { color:var(--text); font-weight:500; }
+  .way { display:grid; grid-template-columns: 200px 1fr; gap:4px 12px; padding:6px 0; border-top:1px solid var(--line); }
+  .way:first-child { border-top:none; }
+  .way-label { color:var(--text); }
+  .way-label small { display:block; color:var(--muted); font-size:12px; }
+  .tag-genesis { color:#7fc2a8; } .tag-desecrated { color:#b48ad8; } .tag-corrupted { color:#d46a5f; }
+  @media (max-width: 600px) { .way { grid-template-columns: 1fr; } }
   .pager { display:flex; gap:8px; justify-content:center; margin-top:16px; }
   .pager button { background:var(--panel); color:var(--text); border:1px solid var(--line); }
 </style>
@@ -30,17 +36,23 @@
 <body>
 <main>
   <h1>5thEdict</h1>
-  <p class="sub">Search a Path of Exile 2 modifier and see every item type, unique and passive that has it.</p>
+  <p class="sub">Search a Path of Exile 2 modifier and see every way to get it: normal affixes, Genesis Tree, desecration, corruption, uniques and passives.</p>
   <form id="f">
-    <input name="q" placeholder="e.g. minion skills, +2 to level, archon" autofocus required minlength="2">
+    <input name="q" placeholder="e.g. minion skills, +2 to level, archon" autofocus required minlength="2"
+           list="mod-suggestions" autocomplete="off">
+    <datalist id="mod-suggestions"></datalist>
     <select name="kind">
       <option value="">Everything</option>
-      <option value="affix">Affixes</option>
-      <option value="implicit">Implicits</option>
+      <option value="affix">Normal affixes</option>
+      <option value="genesis">Genesis Tree</option>
+      <option value="desecrated">Desecrated</option>
+      <option value="corrupted">Corruption</option>
+      <option value="implicit">Base implicits</option>
       <option value="unique">Uniques</option>
       <option value="passive">Passives</option>
     </select>
-    <input name="item_type" placeholder="Item type">
+    <input name="item_type" placeholder="Item type" list="item-types" autocomplete="off">
+    <datalist id="item-types"></datalist>
     <input name="min_value" type="number" step="any" placeholder="Min value">
     <button>Search</button>
   </form>
@@ -63,14 +75,33 @@ function range(r) {
   return r.min_value === r.max_value ? num(r.min_value) : `${num(r.min_value)}–${num(r.max_value)}`;
 }
 
-function where(a) {
+function wayLabel(w) {
+  const labels = {
+    affix: "Normal affix",
+    genesis: `<span class="tag-genesis">Genesis Tree${w.origin ? " · " + esc(w.origin) : ""}</span>`,
+    desecrated: `<span class="tag-desecrated">Desecrated${w.origin ? " · " + esc(w.origin) : ""}</span>`,
+    corrupted: `<span class="tag-corrupted">Corruption</span>`,
+    implicit: "Base implicit",
+    unique: "Unique",
+    passive: "Passive tree",
+  };
+  const details = [w.affix_type, String(range(w)), w.tiers > 1 && ["affix", "genesis", "desecrated", "corrupted"].includes(w.kind) ? `${w.tiers} tiers` : ""]
+    .filter(Boolean).map(esc).join(" · ");
+  return `${labels[w.kind] || esc(w.kind)}${details ? `<small>${details}</small>` : ""}`;
+}
+
+function wayWhere(w) {
   const parts = [];
-  if (a.item_types.length) parts.push(`<b>Rolls on:</b> ${a.item_types.map(esc).join(", ")}`);
-  if (a.uniques.length) parts.push(`<b>Uniques:</b> ${a.uniques.map(u => esc(u.name)).join(", ")}`);
-  if (a.passives.length) parts.push(`<b>Passives:</b> ${a.passives.map(p =>
-      esc(p.name) + (p.type !== "Small" ? ` (${esc(p.type)})` : "") + (p.count > 1 ? ` ×${p.count}` : "")).join(", ")}`);
-  if (!parts.length) return "<div>Where this rolls isn't in the data yet.</div>";
-  return parts.map(p => `<div>${p}</div>`).join("");
+  if (w.item_types.length) parts.push(w.item_types.map(esc).join(", "));
+  if (w.uniques.length) parts.push(w.uniques.map(u => esc(u.name)).join(", "));
+  if (w.passives.length) parts.push(w.passives.map(p =>
+      esc(p.name) + (p.type !== "Small" ? ` (${esc(p.type)})` : "") + (p.count > 1 ? ` ×${p.count}` : "")).join(", "));
+  return parts.join("<br>") || "<i>Where this rolls isn't in the data yet.</i>";
+}
+
+function ways(r) {
+  return r.ways.map(w => `
+    <div class="way"><div class="way-label">${wayLabel(w)}</div><div>${wayWhere(w)}</div></div>`).join("");
 }
 
 async function run() {
@@ -82,12 +113,14 @@ async function run() {
     const res = await fetch(`/search?${params}`);
     if (!res.ok) throw new Error((await res.json()).detail?.[0]?.msg || res.statusText);
     const data = await res.json();
-    statusEl.textContent = data.total ? `${data.total} result${data.total === 1 ? "" : "s"}` : "No matches.";
+    statusEl.textContent = !data.total ? "No matches."
+      : data.fuzzy ? `No exact matches. Showing ${data.total} close match${data.total === 1 ? "" : "es"}.`
+      : `${data.total} result${data.total === 1 ? "" : "s"}`;
     resultsEl.innerHTML = data.results.map(r => `
       <div class="result">
         <div class="top"><span class="tpl">${esc(r.template)}</span>
-          <span class="meta">${esc(r.kind)}${range(r) ? " · " + range(r) : ""}${r.variants > 1 ? ` · ${r.variants} tiers` : ""}</span></div>
-        <div class="where">${where(r.appears_on)}</div>
+          <span class="meta">${range(r)}</span></div>
+        <div class="where">${ways(r)}</div>
       </div>`).join("");
     const pages = Math.ceil(data.total / data.page_size);
     pagerEl.innerHTML = pages > 1
@@ -97,6 +130,33 @@ async function run() {
     statusEl.textContent = `Error: ${e.message}`;
   }
 }
+
+// Fill the item type suggestions once; the browser filters them as you type.
+fetch("/item-types")
+  .then(res => res.ok ? res.json() : [])
+  .then(types => {
+    document.getElementById("item-types").innerHTML =
+      types.map(t => `<option value="${esc(t)}">`).join("");
+  })
+  .catch(() => {});
+
+// Modifier suggestions: ask the server after a short pause in typing.
+const qInput = form.elements.q;
+const modList = document.getElementById("mod-suggestions");
+let suggestTimer, suggestSeq = 0;
+qInput.addEventListener("input", () => {
+  clearTimeout(suggestTimer);
+  const text = qInput.value.trim();
+  if (text.length < 2) { modList.innerHTML = ""; return; }
+  suggestTimer = setTimeout(async () => {
+    const seq = ++suggestSeq;  // ignore replies that arrive out of order
+    try {
+      const res = await fetch(`/suggest?q=${encodeURIComponent(text)}`);
+      if (!res.ok || seq !== suggestSeq) return;
+      modList.innerHTML = (await res.json()).map(t => `<option value="${esc(t)}">`).join("");
+    } catch (e) {}
+  }, 150);
+});
 
 form.addEventListener("submit", e => { e.preventDefault(); page = 1; run(); });
 pagerEl.addEventListener("click", e => { if (e.target.dataset.p) { page = +e.target.dataset.p; run(); scrollTo(0, 0); } });
