@@ -1,0 +1,17 @@
+[project]
+name = "edict"
+version = "0.1.0"
+description = "Search Path of Exile 2 modifiers and see every item base, unique and passive that has them."
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

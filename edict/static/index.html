@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5thEdict — PoE2 modifier search</title>
+<style>
+  :root { color-scheme: dark; --bg:#121110; --panel:#1c1a18; --line:#2e2a26; --text:#e8e2d8; --muted:#9a9186; --accent:#c8a45c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; color:var(--accent); letter-spacing:.5px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  form { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  input, select, button { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  input[name=q] { flex:1 1 320px; }
+  input[name=min_value] { width:110px; }
+  button { background:var(--accent); color:#1a1612; border:none; font-weight:600; cursor:pointer; }
+  .status { color:var(--muted); min-height:24px; margin:8px 0 12px; }
+  .result { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
+  .top { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+  .tpl { font-weight:600; }
+  .meta { color:var(--muted); font-size:13px; white-space:nowrap; }
+  .where { margin-top:6px; font-size:14px; color:var(--muted); }
+  .where b { color:var(--text); font-weight:500; }
+  .pager { display:flex; gap:8px; justify-content:center; margin-top:16px; }
+  .pager button { background:var(--panel); color:var(--text); border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <h1>5thEdict</h1>
+  <p class="sub">Search a Path of Exile 2 modifier and see every item type, unique and passive that has it.</p>
+  <form id="f">
+    <input name="q" placeholder="e.g. minion skills, +2 to level, archon" autofocus required minlength="2">
+    <select name="kind">
+      <option value="">Everything</option>
+      <option value="affix">Affixes</option>
+      <option value="implicit">Implicits</option>
+      <option value="unique">Uniques</option>
+      <option value="passive">Passives</option>
+    </select>
+    <input name="item_type" placeholder="Item type">
+    <input name="min_value" type="number" step="any" placeholder="Min value">
+    <button>Search</button>
+  </form>
+  <div class="status" id="status"></div>
+  <div id="results"></div>
+  <div class="pager" id="pager"></div>
+</main>
+<script>
+const form = document.getElementById("f");
+const statusEl = document.getElementById("status");
+const resultsEl = document.getElementById("results");
+const pagerEl = document.getElementById("pager");
+let page = 1;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = v => Number.isInteger(v) ? v : +v.toFixed(2);
+
+function range(r) {
+  if (r.min_value === null) return "";
+  return r.min_value === r.max_value ? num(r.min_value) : `${num(r.min_value)}–${num(r.max_value)}`;
+}
+
+function where(a) {
+  const parts = [];
+  if (a.item_types.length) parts.push(`<b>Rolls on:</b> ${a.item_types.map(esc).join(", ")}`);
+  if (a.uniques.length) parts.push(`<b>Uniques:</b> ${a.uniques.map(u => esc(u.name)).join(", ")}`);
+  if (a.passives.length) parts.push(`<b>Passives:</b> ${a.passives.map(p =>
+      esc(p.name) + (p.type !== "Small" ? ` (${esc(p.type)})` : "") + (p.count > 1 ? ` ×${p.count}` : "")).join(", ")}`);
+  if (!parts.length) return "<div>Where this rolls isn't in the data yet.</div>";
+  return parts.map(p => `<div>${p}</div>`).join("");
+}
+
+async function run() {
+  const params = new URLSearchParams();
+  for (const [k, v] of new FormData(form)) if (v) params.set(k, v);
+  params.set("page", page);
+  statusEl.textContent = "Searching…";
+  try {
+    const res = await fetch(`/search?${params}`);
+    if (!res.ok) throw new Error((await res.json()).detail?.[0]?.msg || res.statusText);
+    const data = await res.json();
+    statusEl.textContent = data.total ? `${data.total} result${data.total === 1 ? "" : "s"}` : "No matches.";
+    resultsEl.innerHTML = data.results.map(r => `
+      <div class="result">
+        <div class="top"><span class="tpl">${esc(r.template)}</span>
+          <span class="meta">${esc(r.kind)}${range(r) ? " · " + range(r) : ""}${r.variants > 1 ? ` · ${r.variants} tiers` : ""}</span></div>
+        <div class="where">${where(r.appears_on)}</div>
+      </div>`).join("");
+    const pages = Math.ceil(data.total / data.page_size);
+    pagerEl.innerHTML = pages > 1
+      ? `<button ${page <= 1 ? "disabled" : ""} data-p="${page - 1}">Prev</button><span class="status">Page ${page} of ${pages}</span><button ${page >= pages ? "disabled" : ""} data-p="${page + 1}">Next</button>`
+      : "";
+  } catch (e) {
+    statusEl.textContent = `Error: ${e.message}`;
+  }
+}
+
+form.addEventListener("submit", e => { e.preventDefault(); page = 1; run(); });
+pagerEl.addEventListener("click", e => { if (e.target.dataset.p) { page = +e.target.dataset.p; run(); scrollTo(0, 0); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+"""A tiny fake Path of Building folder, so tests don't need the real game data."""
+import json
+
+import pytest
+
+MOD_ITEM = '''-- generated
+return {
+\t["Strength1"] = { type = "Suffix", affix = "of the Brute", "+(5-8) to Strength", statOrder = { 992 }, level = 1, group = "Strength", weightKey = { "belt", "default", }, weightVal = { 1, 0 }, modTags = { "attribute" }, },
+\t["Strength2"] = { type = "Suffix", affix = "of the Wrestler", "+(9-12) to Strength", statOrder = { 992 }, level = 11, group = "Strength", weightKey = { "belt", "default", }, weightVal = { 1, 0 }, modTags = { "attribute" }, },
+\t["MinionLevelBelt"] = { type = "Suffix", affix = "of the Taskmaster", "+2 to Level of all Minion Skills", statOrder = { 1 }, level = 64, group = "MinionLevel", weightKey = { "genesis_tree_minion", "default", }, weightVal = { 1, 0 }, modTags = { "minion" }, },
+\t["NoWhere"] = { type = "Prefix", affix = "Nowhere", "+(1-2) to Nothing", statOrder = { 2 }, level = 1, group = "X", weightKey = { "belt", "default", }, weightVal = { 0, 0 }, modTags = { }, },
+}
+'''
+
+BELT = '''-- generated
+return function(itemBases)
+
+itemBases["Golden Obi"] = {
+\ttype = "Belt",
+\ttags = { belt = true, default = true, genesis_tree_minion = true, },
+\timplicit = "(20-30)% increased Rarity of Items found\\nHas (1-3) Charm Slot",
+\treq = { },
+}
+itemBases["Linen Belt"] = {
+\ttype = "Belt",
+\ttags = { belt = true, default = true, },
+\timplicit = "Has (1-3) Charm Slot",
+\treq = { },
+}
+'''
+
+UNIQUE_BELT = '''-- Item data
+return {
+[[
+Byrnabas
+Wide Belt
+Variant: Pre 0.1.1
+Variant: Current
+Implicits: 1
+Has (1-3) Charm Slot
++(40-60) to maximum Mana
+{variant:1}+(20-30)% to Lightning Resistance
+{variant:2}+(30-40)% to Lightning Resistance
+Cannot be Shocked
+]],
+}
+'''
+
+TREE = {
+    "nodes": {
+        "1": {"name": "Strength", "stats": ["+8 to Strength"]},
+        "2": {"name": "Strength", "stats": ["+8 to Strength"]},
+        "3": {"name": "Raw Power", "isNotable": True, "stats": ["+(10-15) to Strength", "5% increased Life"]},
+        "4": {"name": "Ascendancy start", "isAscendancyStart": True, "stats": ["ignored"]},
+        "5": {"name": "Empty", "stats": []},
+    }
+}
+
+
+@pytest.fixture
+def pob_dir(tmp_path):
+    data = tmp_path / "Data"
+    (data / "Bases").mkdir(parents=True)
+    (data / "Uniques").mkdir()
+    (tmp_path / "Tree").mkdir()
+    (data / "ModItem.lua").write_text(MOD_ITEM, encoding="utf-8")
+    (data / "Bases" / "belt.lua").write_text(BELT, encoding="utf-8")
+    (data / "Uniques" / "belt.lua").write_text(UNIQUE_BELT, encoding="utf-8")
+    (tmp_path / "Tree" / "tree.json").write_text(json.dumps(TREE), encoding="utf-8")
+    return tmp_path
