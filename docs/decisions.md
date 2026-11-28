@@ -20,6 +20,28 @@ Why things are built the way they are. Add an entry whenever a choice is made, i
 - Mods whose id contains `GenesisTree` but have no usable weights stay labelled Genesis instead of "normal affix".
 - Not yet: runes and soul cores (different file structure), upgraded corruption mods in `ModItemExclusive.lua`.
 
+## 2026-11-27: data from the game's own files
+
+**Export with poe_data_tools, not a hand-written GGPK reader.** The tool (CLI v2.2.1) reads the standalone client's `Content.ggpk` and applies the community table schemas. Writing a bundle/GGPK reader adds nothing to a backend portfolio; reading the exported data correctly does. The export is a separate step (`scripts/export_game_data.bat`), so the loader only reads plain files.
+
+**Own stat description translator (`statdesc.py`).** The tool's `translate` command skipped the `.csd` files, so the loader parses them itself: per-stat conditions (`#`, `1|#`, `#|-1`, `!0`, exact), value handlers (negate, per-minute-to-per-second, milliseconds-to-seconds…), multi-stat descriptions, `include` files, markup like `[Minion|Minions]`. Decisions inside it:
+- Lines are ordered by their description's position in the file (the game's display order), not the order stats are listed on the mod. This fixed hybrid mods coming out in a different order than in game.
+- Stats whose value is 0 are not shown, like in game (fixed "+0 Suffix Modifier allowed" on amulet implicits).
+- A `\n` inside one description is a tooltip wrap, so it becomes a space: one description = one searchable line.
+- Text containing `@` is internal debug text and is dropped (4 passive lines).
+
+**Base item tags come from item-template inheritance.** The `baseitemtypes` table only lists a base's extra tags; `belt`, `armour`, `default` etc. come from the `.it` template chain (`AbstractBelt` → `Equipment` → `Item`). The loader follows `extends` and collects `tag =` lines.
+
+**Assumption: Genesis Tree tags go on rings and belts.** No base or template in the game data carries `genesis_tree_minion`/`genesis_tree_caster`; Path of Building puts both on every ring and belt. Same reasoning as the Altered Collarbone: the crafting system adds the tag.
+
+**Uniques still come from Path of Building.** The game has unique names and stash categories (`uniquestashlayout`, `words`) but nothing that links a unique to its modifiers. PoB maintains those by hand.
+
+**Which mods count as what:** `ITEM` + `PREFIX`/`SUFFIX` = normal/Genesis affixes; `UNVEILED` = desecrated (all generation types, minus ones that spawn on maps); `ITEM` + `CORRUPTED`, plus `Corruption*` mods stored as `UNIQUE` that roll on some base = corruptions.
+
+**Checked against the Path of Building version** (same rules, 2026-11-27): modifier templates match for 467 normal affixes, 62 Genesis, 313 desecrated, 100 corruptions and all 1,009 unique lines; 1,751 of the bases match by name. Remaining differences are mostly wording from patches newer than the PoB snapshot, PoB splitting long lines, and PoB's hand-added variant implicits (e.g. the "Grants Skill" options on some amulets), which the game data doesn't list on the base. 17 item stats have no text template (mostly map stats) and are skipped.
+
+**Item types use the game's classes.** Bucklers, Quarterstaves, Life/Mana Flasks and Charms are their own types instead of PoB's Shield/Staff/Flask.
+
 **Plain SQL with psycopg instead of an ORM.** Fewer layers to explain, and the search query uses Postgres-specific features (trigram operators, window functions) that are clearer as SQL.
 
 **Bulk load with COPY, full reload each time.** The loader drops and recreates the tables in one transaction, so a failed load leaves the old data in place and a patch update is one command. Rejected incremental updates: the data changes wholesale each patch anyway.

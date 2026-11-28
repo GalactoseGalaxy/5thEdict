@@ -1,7 +1,12 @@
-"""Load Path of Building data into Postgres.
+"""Load modifier data into Postgres.
 
 Usage:
-    python -m edict.load --pob ..\\pob
+    python -m edict.load --game ..\\gamedata --pob ..\\pob   # game files (+ PoB uniques)
+    python -m edict.load --pob ..\\pob                       # Path of Building data only
+
+--game reads the files exported from the game with tools\\extract*.bat. The
+game doesn't store which modifiers each unique has, so uniques still come
+from --pob when it's given.
 
 Wipes the tables and reloads everything, so it is safe to rerun after a patch.
 """
@@ -19,9 +24,16 @@ MOD_COLUMNS = ("key", "kind", "origin", "game_id", "affix_type", "level",
 SOURCE_COLUMNS = ("key", "category", "name", "subtype")
 
 
-def load(pob_dir) -> dict:
+def build_rows(game_dir=None, pob_dir=None):
+    if game_dir:
+        from .gamedata import build_from_game
+        return build_from_game(game_dir, pob_dir)
+    return build(pob_dir)
+
+
+def load(game_dir=None, pob_dir=None) -> dict:
     started = time.perf_counter()
-    rows = build(pob_dir)
+    rows = build_rows(game_dir, pob_dir)
 
     with connect() as conn:  # one transaction: all or nothing
         conn.execute(SCHEMA.read_text(encoding="utf-8"))
@@ -42,22 +54,31 @@ def load(pob_dir) -> dict:
         conn.execute("ANALYZE")
 
     return {
+        "source": "game files" if game_dir else "Path of Building",
         "modifiers": len(rows.modifiers),
         "sources": len(rows.sources),
         "links": len(rows.links),
+        "untranslated": len(getattr(rows, "untranslated", ())),
         "seconds": round(time.perf_counter() - started, 1),
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Load PoB data into Postgres.")
-    parser.add_argument("--pob", required=True, help="Path to the Path of Building data folder (contains Data/ and Tree/)")
+    parser = argparse.ArgumentParser(description="Load modifier data into Postgres.")
+    parser.add_argument("--game", help="Folder with data exported from the game (tables/, statdescriptions/, items/, trees/)")
+    parser.add_argument("--pob", help="Path of Building data folder (contains Data/); used for uniques with --game")
     args = parser.parse_args()
-    if not (Path(args.pob) / "Data").is_dir():
+    if not args.game and not args.pob:
+        parser.error("Give --game, --pob, or both.")
+    if args.game and not (Path(args.game) / "tables").is_dir():
+        parser.error(f"No tables folder found in {args.game}")
+    if args.pob and not (Path(args.pob) / "Data").is_dir():
         parser.error(f"No Data folder found in {args.pob}")
-    stats = load(args.pob)
-    print(f"Loaded {stats['modifiers']} modifiers, {stats['sources']} sources, "
+    stats = load(args.game, args.pob)
+    print(f"Loaded from {stats['source']}: {stats['modifiers']} modifiers, {stats['sources']} sources, "
           f"{stats['links']} links in {stats['seconds']}s")
+    if stats["untranslated"]:
+        print(f"Note: {stats['untranslated']} stats had no text template and were skipped.")
 
 
 if __name__ == "__main__":
