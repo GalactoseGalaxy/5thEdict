@@ -8,6 +8,9 @@
 - **Path of Building** (`D:\Gaming\poe\pob`): only for uniques now (the game has no unique → modifiers table), plus the old `--pob`-only loader for comparison.
 - Load: `python -m edict.load --game ..\gamedata --pob ..\pob`
 
+## Reloading the hosted database (remind Hayden of these steps when relevant)
+Use the Railway tunnel, not public access: `railway connect Postgres --tunnel-only` in one window, then load with `DATABASE_URL=postgresql://postgres:PGPASSWORD@localhost:PORT/railway` in another (details in `docs/DEPLOY.md` step 3). If public access (TCP proxy) was used as a fallback, remind him to remove it afterwards.
+
 ## Stack
 Python, FastAPI, PostgreSQL (psycopg 3, plain SQL, pg_trgm), pytest. Hayden runs it on Windows (PowerShell, Python 3.14). Game data and PoB data stay outside the repo.
 

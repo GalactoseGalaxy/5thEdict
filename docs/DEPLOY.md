@@ -42,18 +42,35 @@ Make a key with: `python -c "import secrets; print(secrets.token_urlsafe(16))"`
 
 ## 3. Load the data into the hosted database
 
-Copy the database's **external/public** connection URL from the host, then on
-your PC:
+Use Railway's encrypted tunnel, so the database never needs public access (no
+TCP proxy to switch on and off, no egress warning).
+
+One-time setup: install the Railway CLI (`scoop install railway`, or
+`npm i -g @railway/cli` if you have Node.js), then in the project folder:
 
 ```powershell
-cd D:\Gaming\poe\5thEdict
-.venv\Scripts\Activate.ps1
-$env:DATABASE_URL = "postgresql://...the external URL..."
+railway login
+railway link        # pick the 5thEdict project
+```
+
+Each load:
+
+1. Window 1, leave it open: `railway connect Postgres --tunnel-only`
+   It prints the local address it opened (e.g. `localhost:PORT`).
+2. Window 2, in the project folder with `(.venv)` active (password: Postgres
+   service → Variables → `PGPASSWORD`):
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:PASSWORD@localhost:PORT/railway"
 python -m edict.load --game ..\gamedata --pob ..\pob
 Remove-Item Env:DATABASE_URL
 ```
 
-The last line switches your terminal back to your local database.
+3. Close window 1 (Ctrl+C) to shut the tunnel.
+
+Fallback if the tunnel doesn't work: Postgres service → Settings → Networking →
+Add Public Access (TCP proxy), use `DATABASE_PUBLIC_URL` instead of the local
+address, and remove public access again after loading.
 
 ## 4. Turn on the wake-up / landing page (GitHub Pages)
 
