@@ -10,6 +10,9 @@ Modifier kinds (how you get the modifier):
   genesis     only through the Genesis Tree      (ModItem.lua, genesis_tree_* tags)
   desecrated  desecration; origin = lord or bone (ModVeiled.lua)
   corrupted   Vaal corruption implicit           (ModCorrupted.lua)
+  essence     only from Essences
+  verisium    only from Verisium alloys (runeforging)
+  special     another crafting source, origin = its tag (Chronomancy, Soul...)
   implicit    a base item's implicit
   unique      a line on a unique item
   passive     a passive tree stat
@@ -78,12 +81,45 @@ def _add_item_mods(rows, mods, bases):
             rows.link(key, f"base:{b['name']}")
             linked = True
         if not linked:
-            # Keep it searchable even though the data doesn't say where it rolls.
-            # Mods named GenesisTree* come from the Genesis Tree even then.
-            if "GenesisTree" in mod["id"]:
-                rows.add_modifier(f"genesis:{mod['id']}", "genesis", text, **common)
-            else:
-                rows.add_modifier(f"affix:{mod['id']}", "affix", text, **common)
+            _add_unrollable_mod(rows, mod, text, common, bases)
+
+
+# Tags that mark a special crafting source rather than an item type.
+SPECIAL_TAGS = {
+    "chronomancy": "Chronomancy", "soul": "Soul", "berserking": "Berserking",
+    "decay": "Decay", "marksman": "Marksman", "destruction": "Destruction",
+}
+_ITEM_TYPE_WORDS = ("Amulet", "Ring", "Belt")
+
+
+def _add_unrollable_mod(rows, mod, text, common, bases):
+    """A mod that can't roll on any base through normal spawn weights.
+
+    These come from other crafting systems. Recognise the ones we can and
+    label them by source; skip the rest, which can't appear on items at all
+    (unused or unreleased mods such as HandWraps*).
+    """
+    mod_id = mod["id"]
+    affix_name = (mod.get("affix") or "").lower()
+    positive = [k for k, v in mod["weights"] if v > 0]
+
+    if "GenesisTree" in mod_id:
+        # Genesis Tree crafted versions: the id names the item type and branch,
+        # e.g. GenesisTreeRingMinionPuppetMasterCrafted.
+        branch = next((b for b in ("Minion", "Caster") if b in mod_id), None)
+        key = rows.add_modifier(f"genesis:{mod_id}", "genesis", text, origin=branch, **common)
+        types = {w for w in _ITEM_TYPE_WORDS if f"GenesisTree{w}" in mod_id}
+        for b in bases:
+            if b["type"] in types:
+                rows.link(key, f"base:{b['name']}")
+    elif mod_id.startswith("Alloy"):
+        rows.add_modifier(f"verisium:{mod_id}", "verisium", text, **common)
+    elif "Essence" in mod_id or "essence" in affix_name:
+        rows.add_modifier(f"essence:{mod_id}", "essence", text, **common)
+    elif positive and positive[0] in SPECIAL_TAGS:
+        rows.add_modifier(f"special:{mod_id}", "special", text,
+                          origin=SPECIAL_TAGS[positive[0]], **common)
+    # else: can't appear on any item; leave it out.
 
 
 def _add_desecrated(rows, mods, bases):

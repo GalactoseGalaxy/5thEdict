@@ -3,7 +3,8 @@ from edict import pob
 
 def test_parse_mods(pob_dir):
     mods = {m["id"]: m for m in pob.parse_mods(pob_dir / "Data" / "ModItem.lua")}
-    assert set(mods) == {"Strength1", "Strength2", "MinionLevelBelt", "EnergyShieldMixed", "GenesisTreeBeltThingCrafted", "NoWhere"}
+    assert set(mods) == {"Strength1", "Strength2", "MinionLevelBelt", "EnergyShieldMixed", "GenesisTreeBeltThingCrafted", "AlloyThing1",
+                         "ChanceToAvoidShockEssence2_", "TimeInfluenceIncreasedDuration1", "NoWhere"}
     s1 = mods["Strength1"]
     assert s1["type"] == "Suffix"
     assert s1["affix"] == "of the Brute"

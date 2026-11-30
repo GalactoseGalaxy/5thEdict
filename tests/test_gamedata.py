@@ -55,6 +55,9 @@ MODS = [
     mod("AbyssMapThing", "UNVEILED", "PREFIX", "base_maximum_life", 1, 1, ["map", "default"], [1, 0]),
     mod("CorruptionLife", "ITEM", "CORRUPTED", "base_maximum_life", 5, 10, ["belt", "default"], [1, 0]),
     mod("ObiImplicit", "ITEM", "UNIQUE", "item_found_rarity_+%", 20, 30, [], []),
+    mod("EssenceBeltLife", "ITEM", "SUFFIX", "base_maximum_life", 40, 50, ["default"], [0], "of the Essence"),
+    mod("AlloyAmuletLife", "ITEM", "PREFIX", "base_maximum_life", 10, 20, ["default"], [0], "Verisium"),
+    mod("OldEssenceThing", "ITEM", "SUFFIX", "base_maximum_life", 1, 2, ["default"], [0], "of the Essence"),
 ]
 
 BASES = [
@@ -65,6 +68,33 @@ BASES = [
      "InheritsFrom": "Metadata/Items/Amulets/AbstractAmulet", "Tags": [], "Implicit_Mods": []},
     {"Id": "Metadata/Items/Currency/Orb", "Name": "Chaos Orb", "ItemClass": ref("ItemClasses", "StackableCurrency"),
      "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
+    {"Id": "Metadata/Items/Currency/GreaterEssenceBody", "Name": "Greater Essence of the Body",
+     "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
+    {"Id": "Metadata/Items/Currency/EssenceMind", "Name": "Essence of the Mind",
+     "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
+    {"Id": "Metadata/Items/Currency/AdaptiveAlloy", "Name": "Adaptive Alloy",
+     "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
+]
+
+ESSENCE_CATEGORIES = [
+    {"Id": "Belt", "ItemClasses": refs("ItemClasses", ["Belt"])},
+    {"Id": "Amulet", "ItemClasses": refs("ItemClasses", ["Amulet"])},
+    {"Id": "AllEquipment", "ItemClasses": refs("ItemClasses", ["Belt", "Amulet"])},
+]
+
+
+def essence_row(item_id, category, mod_id=None, outcomes=()):
+    return {"Essence": {"TableName": "Essences", "Id": ref("BaseItemTypes", item_id)},
+            "TargetItemCategory": ref("EssenceTargetItemCategories", category),
+            "Mod": ref("Mods", mod_id) if mod_id else None, "DisplayMod": None,
+            "OutcomeMods": refs("Mods", list(outcomes)) if outcomes else []}
+
+
+ESSENCE_MODS = [
+    essence_row("Metadata/Items/Currency/GreaterEssenceBody", "Belt", "EssenceBeltLife"),
+    essence_row("Metadata/Items/Currency/AdaptiveAlloy", "Amulet", "AlloyAmuletLife"),
+    # An "outcome" essence: the mod it gives depends on the base, so spawn weights decide
+    essence_row("Metadata/Items/Currency/EssenceMind", "AllEquipment", outcomes=["MinionLevelAmulet"]),
 ]
 
 PASSIVE_SKILLS = [
@@ -85,7 +115,8 @@ def game_dir(tmp_path):
     tables = tmp_path / "tables" / "data" / "balance"
     tables.mkdir(parents=True)
     for name, data in [("mods", MODS), ("baseitemtypes", BASES), ("passiveskills", PASSIVE_SKILLS),
-                       ("ascendancy", [{"Id": "Witch3", "Name": "Lich"}])]:
+                       ("ascendancy", [{"Id": "Witch3", "Name": "Lich"}]),
+                       ("essencemods", ESSENCE_MODS), ("essencetargetitemcategories", ESSENCE_CATEGORIES)]:
         (tables / f"{name}.datc64.json").write_text(json.dumps(data), encoding="utf-8")
     desc = tmp_path / "statdescriptions" / "data" / "statdescriptions"
     desc.mkdir(parents=True)
@@ -131,3 +162,26 @@ def test_passives_with_ascendancy_names(game_dir):
     assert rows.sources["passive:200"]["subtype"] == "Lich"
     assert "passive:300" not in rows.sources
     assert ("passive:+1 to Level of all Minion Skills", "passive:100") in rows.links
+
+
+def test_essences_and_alloys_link_to_their_item_types(game_dir):
+    rows = build_from_game(game_dir)
+    body = rows.modifiers["essence:EssenceBeltLife:Essence of the Body"]   # tier word dropped
+    assert (body["kind"], body["origin"]) == ("essence", "Essence of the Body")
+    assert ("essence:EssenceBeltLife:Essence of the Body", "base:Golden Obi") in rows.links
+    assert "essence:EssenceBeltLife" not in rows.modifiers          # placeholder replaced
+    alloy = rows.modifiers["verisium:AlloyAmuletLife:Adaptive Alloy"]
+    assert alloy["kind"] == "verisium"
+    assert ("verisium:AlloyAmuletLife:Adaptive Alloy", "base:Jade Amulet") in rows.links
+
+
+def test_outcome_essence_mods_respect_spawn_weights(game_dir):
+    rows = build_from_game(game_dir)
+    key = "essence:MinionLevelAmulet:Essence of the Mind"
+    targets = {s for m, s in rows.links if m == key}
+    assert targets == {"base:Jade Amulet"}   # the mod can't roll on belts, so no belt link
+
+
+def test_unused_essence_mods_are_dropped(game_dir):
+    rows = build_from_game(game_dir)
+    assert not any("OldEssenceThing" in k for k in rows.modifiers)

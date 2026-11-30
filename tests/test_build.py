@@ -37,8 +37,8 @@ def test_affixes_link_only_to_bases_they_roll_on(pob_dir):
     assert not any(s == "base:Linen Belt" for m, s in links if "MinionLevelBelt" in m)
     assert "affix:MinionLevelBelt" not in rows.modifiers
     assert rows.modifiers["genesis:MinionLevelBelt:Minion"]["origin"] == "Minion"
-    # A mod with zero weight everywhere is kept but linked to nothing
-    assert not any(m == "affix:NoWhere" for m, _ in links)
+    # A mod that can't roll anywhere and has no known special source is left out
+    assert not any("NoWhere" in key for key in rows.modifiers)
 
 
 def test_same_mod_can_be_normal_on_one_base_and_genesis_on_another(pob_dir):
@@ -114,3 +114,16 @@ def test_unlinked_genesis_named_mods_stay_genesis(pob_dir):
     rows = build(pob_dir)
     assert rows.modifiers["genesis:GenesisTreeBeltThingCrafted"]["kind"] == "genesis"
     assert "affix:GenesisTreeBeltThingCrafted" not in rows.modifiers
+    # The id names the item type, so it links to belts
+    assert ("genesis:GenesisTreeBeltThingCrafted", "base:Golden Obi") in rows.links
+    assert not any(s == "base:Jade Amulet" for m, s in rows.links if m == "genesis:GenesisTreeBeltThingCrafted")
+
+
+def test_special_sources_are_labelled_not_called_normal_affixes(pob_dir):
+    rows = build(pob_dir)
+    assert rows.modifiers["verisium:AlloyThing1"]["kind"] == "verisium"
+    assert rows.modifiers["essence:ChanceToAvoidShockEssence2_"]["kind"] == "essence"
+    special = rows.modifiers["special:TimeInfluenceIncreasedDuration1"]
+    assert (special["kind"], special["origin"]) == ("special", "Chronomancy")
+    assert not any(k.startswith("affix:") and ("Alloy" in k or "Essence" in k or "Influence" in k)
+                   for k in rows.modifiers)

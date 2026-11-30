@@ -10,6 +10,9 @@ return {
 \t["MinionLevelBelt"] = { type = "Suffix", affix = "of the Taskmaster", "+2 to Level of all Minion Skills", statOrder = { 1 }, level = 64, group = "MinionLevel", weightKey = { "genesis_tree_minion", "default", }, weightVal = { 1, 0 }, modTags = { "minion" }, },
 \t["EnergyShieldMixed"] = { type = "Prefix", affix = "Shining", "+(8-14) to maximum Energy Shield", statOrder = { 3 }, level = 1, group = "ES", weightKey = { "genesis_tree_minion", "belt", "default", }, weightVal = { 1, 1, 0 }, modTags = { }, },
 \t["GenesisTreeBeltThingCrafted"] = { type = "Suffix", affix = "of Unending", "(35-50)% to gain Something", statOrder = { 4 }, level = 1, group = "G", weightKey = { "default", "belt", }, weightVal = { 0, 0 }, modTags = { }, },
+\t["AlloyThing1"] = { type = "Prefix", affix = "Verisium", "(30-50)% Surpassing Chance to gain a Thing", statOrder = { 5 }, level = 25, group = "AL", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
+\t["ChanceToAvoidShockEssence2_"] = { type = "Suffix", affix = "of the Essence", "(35-38)% chance to Avoid being Shocked", statOrder = { 6 }, level = 1, group = "ES", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
+\t["TimeInfluenceIncreasedDuration1"] = { type = "Suffix", affix = "of Chronomancy", "(15-19)% increased Skill Effect Duration", statOrder = { 7 }, level = 1, group = "TI", weightKey = { "chronomancy", "default", }, weightVal = { 1, 0 }, modTags = { }, },
 \t["NoWhere"] = { type = "Prefix", affix = "Nowhere", "+(1-2) to Nothing", statOrder = { 2 }, level = 1, group = "X", weightKey = { "belt", "default", }, weightVal = { 0, 0 }, modTags = { }, },
 }
 '''

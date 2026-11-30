@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5thEdict — Path of Exile 2 modifier search</title>
+<meta name="description" content="A backend portfolio project: a search service for Path of Exile 2 modifiers, built from the game's own data files.">
+<style>
+  :root { color-scheme: dark; --bg:#121110; --panel:#1c1a18; --line:#2e2a26; --text:#e8e2d8; --muted:#9a9186; --accent:#c8a45c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:48px 20px 64px; }
+  h1 { color:var(--accent); font-size:30px; margin:0 0 4px; letter-spacing:.5px; }
+  h2 { font-size:18px; margin:36px 0 8px; }
+  .sub { color:var(--muted); margin:0 0 28px; font-size:17px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 20px; }
+  ol, ul { padding-left:22px; }
+  li { margin:4px 0; }
+  code { background:#262320; padding:1px 6px; border-radius:4px; font-size:14px; }
+  a { color:var(--accent); }
+  .pipeline { font-family: ui-monospace, Consolas, monospace; font-size:13px; color:var(--muted); overflow-x:auto; white-space:pre; }
+  .muted { color:var(--muted); font-size:14px; }
+  /* wake-up view */
+  #wake { display:none; min-height:100vh; place-items:center; text-align:center; padding:24px; }
+  .spinner { width:42px; height:42px; margin:0 auto 18px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #wake p { color:var(--muted); margin:6px 0; }
+</style>
+</head>
+<body>
+
+<!-- Shown when the link carries a share key (#key=...): wake the app, then go there. -->
+<div id="wake">
+  <div>
+    <div class="spinner" id="spinner"></div>
+    <h1>5thEdict</h1>
+    <p id="wake-status">Waking up the server…</p>
+    <p id="wake-detail">Free hosting sleeps when nobody is using it. This can take up to a minute.</p>
+  </div>
+</div>
+
+<!-- Shown to everyone else: the project landing page. -->
+<main id="landing">
+  <h1>5thEdict</h1>
+  <p class="sub">A search service for Path of Exile 2 modifiers, built from the game's own data files.</p>
+
+  <div class="panel">
+    Type a modifier like <code>minion skills</code> and get every way to obtain it: normal affixes, the Genesis
+    Tree, desecration, corruption, essences, Verisium alloys, base implicits, uniques and passives, each with its
+    value range and the item types it can appear on.
+  </div>
+
+  <h2>How it works</h2>
+  <div class="panel pipeline">Game files ─► export script ─► loader ─────────► Postgres ─► FastAPI ─► search page / JSON API
+(Content.ggpk) (poe_data_tools) (python -m edict.load)  (pg_trgm)   (/search, /suggest)</div>
+  <ul>
+    <li><strong>Stat translator.</strong> The game stores modifiers as stat ids and numbers. A parser for the game's
+      stat description templates turns them into text: per-value conditions, value handlers, multi-stat lines,
+      display order.</li>
+    <li><strong>Item tags from template inheritance.</strong> Where an affix can roll is decided by tags inherited
+      through each base item's template chain.</li>
+    <li><strong>Search.</strong> Every typed word must match; if nothing does, it falls back to typo-tolerant
+      trigram matching. Results are grouped per modifier with a breakdown of every source.</li>
+    <li><strong>Access.</strong> The live app is private: share links carry a key that sets an HttpOnly cookie,
+      and changing the key revokes every link.</li>
+    <li><strong>Tested.</strong> Unit tests on small fake data folders, run by GitHub Actions on every push.</li>
+  </ul>
+
+  <h2>Stack</h2>
+  <p>Python · FastAPI · PostgreSQL (psycopg 3, plain SQL, pg_trgm) · pytest · GitHub Actions · Railway</p>
+
+  <h2>Links</h2>
+  <ul>
+    <li><a id="repo-link" href="#">Source code and design decisions on GitHub</a></li>
+    <li class="muted">The live app is private. Ask me for a share link.</li>
+  </ul>
+
+  <p class="muted" style="margin-top:40px">Built with AI writing most of the code; the design, decisions and review
+    are mine. Game data © Grinding Gear Games. Not affiliated with or endorsed by Grinding Gear Games.</p>
+</main>
+
+<script src="config.js"></script>
+<script>
+(function () {
+  const cfg = window.EDICT_CONFIG || {};
+  document.getElementById("repo-link").href = cfg.repoUrl || "#";
+
+  // The key lives after "#", so the browser never sends it to GitHub's servers.
+  const key = new URLSearchParams(location.hash.slice(1)).get("key");
+  if (!key || !cfg.appUrl) return;
+
+  document.getElementById("landing").style.display = "none";
+  document.getElementById("wake").style.display = "grid";
+  const status = document.getElementById("wake-status");
+  const detail = document.getElementById("wake-detail");
+  const started = Date.now();
+  const target = cfg.appUrl + "/?key=" + encodeURIComponent(key);
+
+  const timer = setInterval(() => {
+    const seconds = Math.round((Date.now() - started) / 1000);
+    status.textContent = `Waking up the server… ${seconds}s`;
+    if (seconds >= 90) {
+      clearInterval(timer);
+      document.getElementById("spinner").style.display = "none";
+      status.textContent = "This is taking longer than usual.";
+      detail.innerHTML = `<a href="${location.href}" onclick="location.reload()">Try again</a> or <a href="${target}">go to the app anyway</a>.`;
+    }
+  }, 1000);
+
+  // Asking for /health wakes the app (and its database). The host holds the
+  // request until the app is up, so the moment it answers, the app is awake.
+  async function ping() {
+    try {
+      const res = await fetch(cfg.appUrl + "/health", { cache: "no-store" });
+      if (res.ok) {
+        clearInterval(timer);
+        status.textContent = "Ready! Opening 5thEdict…";
+        location.replace(target);
+        return;
+      }
+    } catch (e) { /* not reachable yet */ }
+    setTimeout(ping, 3000);  // still waking (or the database is): try again shortly
+  }
+  ping();
+})();
+</script>
+</body>
+</html>

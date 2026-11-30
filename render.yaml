@@ -1,0 +1,23 @@
+# Render Blueprint: a web service for the API and a Postgres database.
+# In Render: New > Blueprint, pick this repository, then set ACCESS_KEY when asked.
+services:
+  - type: web
+    name: 5thedict
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn edict.api:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: 5thedict-db
+          property: connectionString
+      - key: ACCESS_KEY
+        sync: false   # you type it in Render's dashboard; it's never stored in the repo
+
+databases:
+  - name: 5thedict-db
+    plan: free

@@ -9,18 +9,22 @@
 - Load: `python -m edict.load --game ..\gamedata --pob ..\pob`
 
 ## Stack
-Python, FastAPI, PostgreSQL (psycopg 3, plain SQL, pg_trgm), pytest. Hayden runs it on Windows (PowerShell, Python 3.14). Data comes from Path of Building PoE2 files at `D:\Gaming\poe\pob` (`Data/`, `Tree/tree.json`), which stay outside the repo.
+Python, FastAPI, PostgreSQL (psycopg 3, plain SQL, pg_trgm), pytest. Hayden runs it on Windows (PowerShell, Python 3.14). Game data and PoB data stay outside the repo.
 
 ## Commands
 - Load data: `python -m edict.load --game ..\gamedata --pob ..\pob`
 - Run API: `uvicorn edict.api:app --reload` → http://127.0.0.1:8000, /docs
 - Tests: `pytest` (fake data in `tests/conftest.py`, no DB needed)
 
-## Plan (levels)
-1. **Done:** loader, schema, `/search`, `/health`, basic search page, tests.
-2. Better search (in progress): **done** — autocomplete (`/suggest`, `/item-types`); all-words matching with fuzzy fallback; results grouped by template with a "ways" breakdown (affix, genesis, desecrated with lord/bone, corrupted, implicit, unique, passive). Next: runes/soul cores, tune ranking, `GET /modifiers/{id}` with all tiers, more data files (desecrated, corrupted, runes, jewels).
-3. Deploy (Render/Railway/Fly.io) with Postgres, CI running tests.
-4. Polish: connection pool, caching, rate limiting, reload-after-patch workflow; later swap PoB data for direct game-file extraction.
+## Plan
+**1.0 = modifier search, deployed (private, password-protected; Hayden may ask GGG before going public).**
+- Done: loader (game files + PoB uniques), schema, `/search`, `/suggest`, `/item-types`, `/health`, search page, `start.bat`, tests; all-words matching with fuzzy fallback; results grouped by template with a "ways" breakdown (affix, genesis, desecrated with lord/bone, corrupted, essence, verisium, other crafting, implicit, unique, passive).
+- Done for 1.0 (2026-11-30): Essences/Verisium alloys linked via `essencemods`; share-link access (`edict/access.py`, `ACCESS_KEY`); CI workflow (kept at `scripts/github-tests-workflow.yml` because Claude can't write into `.github/`; Hayden moves it); `Procfile` + `render.yaml`; `docs/DEPLOY.md`.
+- Also done: GitHub Pages wake-up + landing page (`site/`, config in `site/config.js`, workflow at `scripts/github-pages-workflow.yml`), slow-search message. Host chosen: Railway Free.
+- Left before 1.0: push to GitHub (move the two workflows into `.github/workflows/`), create the Railway project, load data into the hosted DB, fill in `site/config.js`, enable Pages, check the live site.
+- Nice to have: runes/soul cores, `GET /modifiers/{id}` with all tiers, ranking tuning, connection pool, caching, rate limiting.
+
+**2.0 = extra tabs for entities and spell data** (Hayden's idea, 2026-11-28): monsters/minions (e.g. which minions leave corpses) and skills/spells. Same pipeline: export tables with poe_data_tools, translate stats with `statdesc.py` (skill descriptions live in `skill_stat_descriptions.csd` / `active_skill_gem_stat_descriptions.csd`), new tables + endpoints + a tab each. Research started with `D:\Gaming\poe\tools\explore_minions.bat` (monster tables + `.ot` templates).
 
 ## Conventions
 - `pob.py` / `build.py` / `text.py` stay free of database imports so they can be tested alone.

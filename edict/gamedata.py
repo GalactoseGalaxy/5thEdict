@@ -182,6 +182,42 @@ def load_passives(game):
     return nodes
 
 
+_ESSENCE_TIER = re.compile(r"^(Lesser|Greater|Perfect)\s+")
+
+
+def load_essence_links(game, mods_by_id):
+    """Which item types each Essence or Verisium alloy puts each mod on.
+
+    Yields (mod_row, source_name, kind, item_types, needs_weight_check):
+    - source_name: the essence or alloy without its tier ("Essence of Hysteria").
+    - kind: "verisium" for alloys (their items are named "... Alloy"), else "essence".
+    - needs_weight_check: True for "outcome" mods, where the essence picks one of
+      several mods depending on the base (e.g. armour vs evasion), so a mod only
+      applies to bases it could normally roll on.
+    """
+    if not (game.tables_dir / "essencemods.datc64.json").exists():
+        return
+    names = {row["Id"]: (row.get("Name") or "").strip() for row in game.table("baseitemtypes")}
+    categories = {
+        row["Id"]: {ITEM_CLASSES[c] for c in _ref_ids(row.get("ItemClasses")) if c in ITEM_CLASSES}
+        for row in game.table("essencetargetitemcategories")
+    }
+    for row in game.table("essencemods"):
+        essence = row.get("Essence") or {}
+        item_id = _ref_id(essence.get("Id")) if isinstance(essence.get("Id"), dict) else essence.get("Id")
+        name = _ESSENCE_TIER.sub("", names.get(item_id, "") or "")
+        if not name:
+            continue
+        kind = "verisium" if name.endswith("Alloy") else "essence"
+        types = categories.get(_ref_id(row.get("TargetItemCategory")), set())
+        direct = _ref_id(row.get("Mod"))
+        if direct and direct in mods_by_id:
+            yield mods_by_id[direct], name, kind, types, False
+        for outcome in _ref_ids(row.get("OutcomeMods")):
+            if outcome in mods_by_id:
+                yield mods_by_id[outcome], name, kind, types, True
+
+
 def build_from_game(game_dir, pob_dir=None) -> Rows:
     """Read exported game data (plus PoB uniques, if given) and return all rows."""
     game = GameData(game_dir)
@@ -224,6 +260,32 @@ def build_from_game(game_dir, pob_dir=None) -> Rows:
     _add_desecrated(rows, not_map_mod(converted("UNVEILED", {"PREFIX", "SUFFIX", "UNIQUE"})), bases)
     _add_corrupted(rows, converted("ITEM", {"CORRUPTED"}) +
                    on_some_base(converted("ITEM", {"UNIQUE"}, id_prefix="Corruption")), bases)
+
+    # Essences and Verisium alloys: link their mods to the item types they target.
+    for mod, name, kind, types, check_weights in load_essence_links(game, mods_by_id):
+        lines, missing = translator.translate(mod_stats(mod))
+        rows.untranslated.update(missing)
+        if not lines:
+            continue
+        pob_mod = mod_as_pob(mod, lines)
+        key = rows.add_modifier(
+            f"{kind}:{mod['Id']}:{name}", kind, " / ".join(lines), game_id=mod["Id"],
+            affix_type=pob_mod["type"] if pob_mod["type"] in ("Prefix", "Suffix") else None,
+            level=mod.get("Level"), origin=name,
+        )
+        # Replace the "item types not loaded yet" placeholder for this mod, if any.
+        rows.modifiers.pop(f"{kind}:{mod['Id']}", None)
+        for b in bases:
+            if b["type"] in types and (not check_weights or pob.can_roll(pob_mod["weights"], b["tags"])):
+                rows.link(key, f"base:{b['name']}")
+
+    # Essence/Verisium mods that no current essence or alloy uses can't appear
+    # on items (leftovers from older versions), so drop the placeholders.
+    if (game.tables_dir / "essencemods.datc64.json").exists():
+        linked = {m for m, _ in rows.links}
+        for key in [k for k, m in rows.modifiers.items()
+                    if m["kind"] in ("essence", "verisium") and m["origin"] is None and k not in linked]:
+            del rows.modifiers[key]
 
     if pob_dir and (Path(pob_dir) / "Data" / "Uniques").is_dir():
         base_type = {b["name"]: b["type"] for b in bases}

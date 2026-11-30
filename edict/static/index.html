@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>5thEdict — PoE2 modifier search</title>
 <style>
   :root { color-scheme: dark; --bg:#121110; --panel:#1c1a18; --line:#2e2a26; --text:#e8e2d8; --muted:#9a9186; --accent:#c8a45c; }
@@ -28,6 +29,7 @@
   .way-label { color:var(--text); }
   .way-label small { display:block; color:var(--muted); font-size:12px; }
   .tag-genesis { color:#7fc2a8; } .tag-desecrated { color:#b48ad8; } .tag-corrupted { color:#d46a5f; }
+  .tag-essence { color:#6fa8dc; } .tag-verisium { color:#d9b56b; } .tag-special { color:#c9a0a0; }
   @media (max-width: 600px) { .way { grid-template-columns: 1fr; } }
   .pager { display:flex; gap:8px; justify-content:center; margin-top:16px; }
   .pager button { background:var(--panel); color:var(--text); border:1px solid var(--line); }
@@ -47,6 +49,9 @@
       <option value="genesis">Genesis Tree</option>
       <option value="desecrated">Desecrated</option>
       <option value="corrupted">Corruption</option>
+      <option value="essence">Essences</option>
+      <option value="verisium">Verisium</option>
+      <option value="special">Other crafting</option>
       <option value="implicit">Base implicits</option>
       <option value="unique">Uniques</option>
       <option value="passive">Passives</option>
@@ -81,11 +86,14 @@ function wayLabel(w) {
     genesis: `<span class="tag-genesis">Genesis Tree${w.origin ? " · " + esc(w.origin) : ""}</span>`,
     desecrated: `<span class="tag-desecrated">Desecrated${w.origin ? " · " + esc(w.origin) : ""}</span>`,
     corrupted: `<span class="tag-corrupted">Corruption</span>`,
+    essence: `<span class="tag-essence">Essence</span>`,
+    verisium: `<span class="tag-verisium">Verisium alloy</span>`,
+    special: `<span class="tag-special">${w.origin ? esc(w.origin) : "Other crafting"}</span>`,
     implicit: "Base implicit",
     unique: "Unique",
     passive: "Passive tree",
   };
-  const details = [w.affix_type, String(range(w)), w.tiers > 1 && ["affix", "genesis", "desecrated", "corrupted"].includes(w.kind) ? `${w.tiers} tiers` : ""]
+  const details = [w.affix_type, String(range(w)), w.tiers > 1 && ["affix", "genesis", "desecrated", "corrupted", "essence", "verisium", "special"].includes(w.kind) ? `${w.tiers} tiers` : ""]
     .filter(Boolean).map(esc).join(" · ");
   return `${labels[w.kind] || esc(w.kind)}${details ? `<small>${details}</small>` : ""}`;
 }
@@ -96,7 +104,12 @@ function wayWhere(w) {
   if (w.uniques.length) parts.push(w.uniques.map(u => esc(u.name)).join(", "));
   if (w.passives.length) parts.push(w.passives.map(p =>
       esc(p.name) + (p.type !== "Small" ? ` (${esc(p.type)})` : "") + (p.count > 1 ? ` ×${p.count}` : "")).join(", "));
-  return parts.join("<br>") || "<i>Where this rolls isn't in the data yet.</i>";
+  if (parts.length) return parts.join("<br>");
+  const noTypes = {
+    essence: "Item types for Essences aren't loaded yet.",
+    verisium: "Item types for Verisium alloys aren't loaded yet.",
+  };
+  return `<i>${noTypes[w.kind] || "The game data doesn't list item types for this."}</i>`;
 }
 
 function ways(r) {
@@ -109,6 +122,10 @@ async function run() {
   for (const [k, v] of new FormData(form)) if (v) params.set(k, v);
   params.set("page", page);
   statusEl.textContent = "Searching…";
+  // On free hosting the database sleeps when idle; say so instead of looking frozen.
+  const slow = setTimeout(() => {
+    statusEl.textContent = "Waking up the database… this can take up to a minute.";
+  }, 3000);
   try {
     const res = await fetch(`/search?${params}`);
     if (!res.ok) throw new Error((await res.json()).detail?.[0]?.msg || res.statusText);
@@ -128,6 +145,8 @@ async function run() {
       : "";
   } catch (e) {
     statusEl.textContent = `Error: ${e.message}`;
+  } finally {
+    clearTimeout(slow);
   }
 }
 

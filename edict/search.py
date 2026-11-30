@@ -53,7 +53,8 @@ WHERE id = ANY(%(ids)s)
 """
 
 # Display order for the breakdown inside one result.
-KIND_ORDER = ["affix", "genesis", "desecrated", "corrupted", "implicit", "unique", "passive"]
+KIND_ORDER = ["affix", "genesis", "desecrated", "corrupted", "essence", "verisium", "special",
+              "implicit", "unique", "passive"]
 
 SOURCES_SQL = """
 SELECT ms.modifier_id, s.category, s.name, s.subtype

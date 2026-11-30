@@ -49,6 +49,10 @@ uvicorn edict.api:app --reload
 
 The `..\gamedata` folder comes from `scripts\export_game_data.bat` (edit the three paths at its top first). `..\pob` is a Path of Building PoE2 data folder, used only for uniques.
 
+After the first setup, double-click `start.bat` to start the server and open the page.
+
+To require a share link, set `ACCESS_KEY` in `.env`; links then look like `http://127.0.0.1:8000/?key=YOUR_KEY`. Deployment steps are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 Open <http://127.0.0.1:8000> for the search page or <http://127.0.0.1:8000/docs> to try the API.
 
 Run the tests with `pytest`. They use a tiny fake data folder, so they don't need the database or game data.
@@ -60,7 +64,7 @@ Run the tests with `pytest`. They use a tiny fake data folder, so they don't nee
 | `GET /search?q=...` | Search modifiers. Optional: `kind` (affix, genesis, desecrated, corrupted, implicit, unique, passive), `item_type` (e.g. Belt), `min_value`, `page`, `page_size` |
 | `GET /suggest?q=...` | Modifier names containing the text typed so far (autocomplete) |
 | `GET /item-types` | Every item type, for the item type autocomplete |
-| `GET /health` | Confirms the service and database are up |
+| `GET /health` | Confirms the service and database are up (always open, for the host's health checks) |
 | `GET /docs` | Interactive API docs |
 
 ## Project layout
