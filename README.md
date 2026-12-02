@@ -1,5 +1,9 @@
 # 5thEdict
 
+[![tests](https://github.com/GalactoseGalaxy/5thEdict/actions/workflows/tests.yml/badge.svg)](https://github.com/GalactoseGalaxy/5thEdict/actions/workflows/tests.yml)
+
+**Project page:** https://galactosegalaxy.github.io/5thEdict/ · The live app is private; share links go through the project page.
+
 Search a Path of Exile 2 modifier and see every way to get it.
 
 Type `minion skills` and get back `+# to Level of all Minion Skills`, broken down by source:

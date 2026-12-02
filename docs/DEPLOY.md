@@ -86,12 +86,14 @@ address, and remove public access again after loading.
 Share this link:
 
 ```
-https://YOUR_NAME.github.io/5thEdict/#key=YOUR_ACCESS_KEY
+https://YOUR_NAME.github.io/5thEdict/?key=YOUR_ACCESS_KEY
 ```
 
 It shows "Waking up the server…", pings the app's `/health` until it answers,
-then forwards to the app with the key. The key sits after `#`, so it's never
-sent to GitHub. The direct link `https://YOUR-APP-DOMAIN/?key=YOUR_ACCESS_KEY`
+then forwards to the app with the key. Use `?key=`, not `#key=`: Discord's link
+preview links to the page without anything after `#`, so people clicking the
+preview landed on the project page. (Old `#key=` links still work when the link
+itself is clicked.) The direct link `https://YOUR-APP-DOMAIN/?key=YOUR_ACCESS_KEY`
 also works, it just shows a blank tab while the app wakes.
 
 Anyone without the key sees "This site is private". To revoke all links,

@@ -29,7 +29,7 @@
 </head>
 <body>
 
-<!-- Shown when the link carries a share key (#key=...): wake the app, then go there. -->
+<!-- Shown when the link carries a share key (?key=... or #key=...): wake the app, then go there. -->
 <div id="wake">
   <div>
     <div class="spinner" id="spinner"></div>
@@ -85,8 +85,10 @@
   const cfg = window.EDICT_CONFIG || {};
   document.getElementById("repo-link").href = cfg.repoUrl || "#";
 
-  // The key lives after "#", so the browser never sends it to GitHub's servers.
-  const key = new URLSearchParams(location.hash.slice(1)).get("key");
+  // Share links use "?key=". Discord's link preview drops anything after "#",
+  // so older "#key=" links only work when the link itself is clicked; both are accepted.
+  const key = new URLSearchParams(location.search).get("key")
+           || new URLSearchParams(location.hash.slice(1)).get("key");
   if (!key || !cfg.appUrl) return;
 
   document.getElementById("landing").style.display = "none";

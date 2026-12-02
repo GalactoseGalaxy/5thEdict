@@ -52,6 +52,8 @@ After this, every normal affix shown has item types.
 
 **2026-11-30: wake-up page on GitHub Pages.** Free Railway sleeps the app and database when idle, and a sleeping app can't show its own "please wait" page. A static page on GitHub Pages (always on) reads the key from the URL fragment (`#key=…`, never sent to GitHub), polls `/health` (which sends `Access-Control-Allow-Origin: *` so the page can read the status) until it returns 200, then forwards to the app with `?key=`. Without a key, the same page is the project landing page, with no game data. The search page also says "Waking up the database…" when a search takes over 3 seconds.
 
+**2026-12-02: share links use `?key=` instead of `#key=`.** Discord's preview card links to the page without the fragment, so friends who clicked the preview got the landing page instead of the app. The wake-up page now reads `?key=` first and still accepts `#key=`. Trade-off: the key now appears in GitHub Pages' request logs, which is acceptable for a link-only hobby app.
+
 **Item types use the game's classes.** Bucklers, Quarterstaves, Life/Mana Flasks and Charms are their own types instead of PoB's Shield/Staff/Flask.
 
 **Plain SQL with psycopg instead of an ORM.** Fewer layers to explain, and the search query uses Postgres-specific features (trigram operators, window functions) that are clearer as SQL.
