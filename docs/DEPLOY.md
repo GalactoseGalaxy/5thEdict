@@ -50,18 +50,22 @@ One-time setup: install the Railway CLI (`scoop install railway`, or
 
 ```powershell
 railway login
-railway link        # pick the 5thEdict project
+railway link        # pick the project (Railway named it splendid-nourishment)
+ssh-keygen -t ed25519   # Enter through the prompts; the tunnel runs over SSH
 ```
+
+The first `railway connect` offers to register that key with your Railway
+account; say yes (or add `~/.ssh/id_ed25519.pub` under Account → SSH keys).
 
 Each load:
 
 1. Window 1, leave it open: `railway connect Postgres --tunnel-only`
-   It prints the local address it opened (e.g. `localhost:PORT`).
-2. Window 2, in the project folder with `(.venv)` active (password: Postgres
-   service → Variables → `PGPASSWORD`):
+   It prints the full connection URL (with the password) for the local end of
+   the tunnel. Don't paste it anywhere public.
+2. Window 2, in the project folder with `(.venv)` active. Keep the quotes:
 
 ```powershell
-$env:DATABASE_URL = "postgresql://postgres:PASSWORD@localhost:PORT/railway"
+$env:DATABASE_URL = "<URL printed by window 1>"
 python -m edict.load --game ..\gamedata --pob ..\pob
 Remove-Item Env:DATABASE_URL
 ```
