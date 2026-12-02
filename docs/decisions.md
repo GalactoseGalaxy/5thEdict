@@ -54,6 +54,8 @@ After this, every normal affix shown has item types.
 
 **2026-12-02: share links use `?key=` instead of `#key=`.** Discord's preview card links to the page without the fragment, so friends who clicked the preview got the landing page instead of the app. The wake-up page now reads `?key=` first and still accepts `#key=`. Trade-off: the key now appears in GitHub Pages' request logs, which is acceptable for a link-only hobby app.
 
+**2026-12-02: unique-only desecration pools link to their unique.** Some desecrated mods roll only in a pool tied to one unique, not a base type: `heart_unique_jewel_*` (Heart of the Well), `kulemak_abyss_*` (Grip of Kulemak), `historic_abyss_jewel_1-4` (Undying Hate). They now link to that unique and use its name as the origin, instead of showing "no item types". Mods that nothing can roll are dropped: all-zero weights (disabled) and the `watcher_abyss_suffix` pool, whose unique isn't in the game's unique stash list.
+
 **Item types use the game's classes.** Bucklers, Quarterstaves, Life/Mana Flasks and Charms are their own types instead of PoB's Shield/Staff/Flask.
 
 **Plain SQL with psycopg instead of an ORM.** Fewer layers to explain, and the search query uses Postgres-specific features (trigram operators, window functions) that are clearer as SQL.
