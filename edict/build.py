@@ -8,7 +8,7 @@ Three row types, matching the three tables:
 Modifier kinds (how you get the modifier):
   affix       normal prefix/suffix               (ModItem.lua)
   genesis     only through the Genesis Tree      (ModItem.lua, genesis_tree_* tags)
-  desecrated  desecration; origin = lord or bone (ModVeiled.lua)
+  desecrated  desecration; origin = lord, bone or unique (ModVeiled.lua)
   corrupted   Vaal corruption implicit           (ModCorrupted.lua)
   essence     only from Essences
   verisium    only from Verisium alloys (runeforging)
@@ -125,7 +125,7 @@ def _add_unrollable_mod(rows, mod, text, common, bases):
 def _add_desecrated(rows, mods, bases):
     for mod in mods:
         text = _affix_text(mod)
-        if not text:
+        if not text or pob.desecration_unused(mod):
             continue
         key = rows.add_modifier(
             f"desecrated:{mod['id']}", "desecrated", text, game_id=mod["id"],
@@ -134,6 +134,9 @@ def _add_desecrated(rows, mods, bases):
         for b in bases:
             if pob.can_roll(mod["weights"], pob.desecration_tags(b)):
                 rows.link(key, f"base:{b['name']}")
+        # Some pools belong to a single unique (Heart of the Well, Grip of Kulemak...).
+        for name, item_type in pob.desecration_uniques(mod):
+            rows.link(key, rows.add_source(f"unique:{name}", "unique", name, item_type))
 
 
 def _add_corrupted(rows, mods, bases):

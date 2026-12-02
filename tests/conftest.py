@@ -20,6 +20,9 @@ return {
 MOD_VEILED = '''-- generated
 return {
 \t["AbyssModBeltAmanamuPrefixCharms"] = { type = "Prefix", affix = "Amanamu's", "Charms gain (0.1-0.2) charges per Second", statOrder = { 10 }, level = 65, group = "A", weightKey = { "belt", "default", "amanamu_mod", }, weightVal = { 1, 0, 1 }, modTags = { "amanamu_mod" }, },
+\t["UniqueHeartSuffixMinionCriticalStrikeChanceIncrease"] = { affix = "", "Minions have (6-12)% increased Critical Hit Chance", statOrder = { 13 }, level = 1, group = "D", weightKey = { "heart_unique_jewel_suffix", "default", }, weightVal = { 1, 0 }, modTags = { "unveiled_mod" }, },
+\t["UniqueWatcherVeiledManaCostEfficiency"] = { type = "Suffix", affix = "", "(12-16)% increased Mana Cost Efficiency", statOrder = { 14 }, level = 1, group = "E", weightKey = { "watcher_abyss_suffix", "default", }, weightVal = { 1, 0 }, modTags = { "unveiled_mod" }, },
+\t["AbyssModBootsUlamanSuffixDisabled"] = { type = "Suffix", affix = "Ulaman's", "(10-20)% reduced Movement Speed Penalty", statOrder = { 15 }, level = 1, group = "F", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
 \t["GenesisTreeBeltArchonUndeathOnOfferingUse"] = { type = "Suffix", affix = "of Unending", "(35-50)% to gain Archon of Undeath when you create an Offering", statOrder = { 11 }, level = 1, group = "B", weightKey = { "amulet", "ring", "breach_desecration", "default", }, weightVal = { 0, 0, 1, 0 }, modTags = { "minion" }, },
 }
 '''

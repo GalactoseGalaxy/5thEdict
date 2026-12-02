@@ -80,9 +80,45 @@ COLLARBONE_TAG = "breach_desecration"
 COLLARBONE_ITEM_TYPES = {"Amulet", "Ring", "Belt"}
 
 
+# Desecrated pools that belong to one unique item instead of a base type.
+# Names come from the mod ids (UniqueHeart..., UniqueKulemak..., HistoricAbyssJewel...)
+# and are checked against the game's unique stash list and PoB's uniques.
+UNIQUE_DESECRATION_POOLS = {
+    "heart_unique_jewel_prefix": ("Heart of the Well", "Jewel"),
+    "heart_unique_jewel_suffix": ("Heart of the Well", "Jewel"),
+    "kulemak_abyss_prefix": ("Grip of Kulemak", "Ring"),
+    "kulemak_abyss_special_prefix": ("Grip of Kulemak", "Ring"),
+    "historic_abyss_jewel_1": ("Undying Hate", "Jewel"),
+    "historic_abyss_jewel_2": ("Undying Hate", "Jewel"),
+    "historic_abyss_jewel_3": ("Undying Hate", "Jewel"),
+    "historic_abyss_jewel_4": ("Undying Hate", "Jewel"),
+}
+# Pools no current item uses: the "Watcher" mods' unique isn't in the game's
+# unique stash list, so they can't be obtained and are skipped.
+UNUSED_DESECRATION_POOLS = {"watcher_abyss_suffix"}
+
+
+def _active_tags(mod) -> set:
+    return {k for k, v in mod["weights"] if v > 0}
+
+
+def desecration_uniques(mod) -> list:
+    """(name, item type) of each unique whose desecration pool holds this mod."""
+    return sorted({UNIQUE_DESECRATION_POOLS[t] for t in _active_tags(mod) if t in UNIQUE_DESECRATION_POOLS})
+
+
+def desecration_unused(mod) -> bool:
+    """True when nothing can roll the mod: every weight is zero (disabled),
+    or it only rolls in pools no current item uses."""
+    return _active_tags(mod) <= UNUSED_DESECRATION_POOLS
+
+
 def desecration_title(mod) -> str:
     keys = {k for k, _ in mod["weights"]}
     name = f"{mod['id']} {mod.get('affix') or ''}".lower()
+    uniques = desecration_uniques(mod)
+    if uniques:
+        return " / ".join(n for n, _ in uniques)
     if COLLARBONE_TAG in keys:
         return "Altered Collarbone"
     for lord in ("Amanamu", "Kurgal", "Ulaman"):

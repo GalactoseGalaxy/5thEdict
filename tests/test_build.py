@@ -62,6 +62,17 @@ def test_desecrated_mods_get_titles_and_collarbone_rule(pob_dir):
     assert "base:Jade Amulet" not in archon_bases
 
 
+def test_unique_desecration_pools_link_to_their_unique(pob_dir):
+    rows = build(pob_dir)
+    key = "desecrated:UniqueHeartSuffixMinionCriticalStrikeChanceIncrease"
+    assert rows.modifiers[key]["origin"] == "Heart of the Well"
+    assert {s for m, s in rows.links if m == key} == {"unique:Heart of the Well"}
+    assert rows.sources["unique:Heart of the Well"]["subtype"] == "Jewel"
+    # Pools no current item uses, and disabled mods (all weights zero), are skipped
+    assert "desecrated:UniqueWatcherVeiledManaCostEfficiency" not in rows.modifiers
+    assert "desecrated:AbyssModBootsUlamanSuffixDisabled" not in rows.modifiers
+
+
 def test_corrupted_mods(pob_dir):
     rows = build(pob_dir)
     key = "corrupted:CorruptionBeltStrength"
