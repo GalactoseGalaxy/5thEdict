@@ -153,11 +153,26 @@ def load_passives(game):
     names = {}
     if (game.tables_dir / "ascendancy.datc64.json").exists():
         names = {row.get("Id"): row.get("Name") for row in game.table("ascendancy")}
-    ascendancy = {}
+
+    def class_of(asc_id):
+        # Ascendancy ids start with the class: Witch3 (Lich), Witch3b (Abyssal Lich), Druid1 (Oracle).
+        m = re.match(r"[A-Za-z]+?(?=\d)", asc_id or "")
+        return m.group(0) if m else None
+
+    def ascendancy_label(asc_id):
+        name, cls = names.get(asc_id) or asc_id, class_of(asc_id)
+        return f"{cls} ascendancy · {name}" if cls and cls != name else name
+    ascendancy, only_for = {}, {}
     for row in game.table("passiveskills"):
         asc_id = _ref_id(row.get("Ascendancy"))
         if asc_id:
-            ascendancy[row["Id"]] = names.get(asc_id) or asc_id
+            ascendancy[row["Id"]] = ascendancy_label(asc_id)
+        # Main-tree nodes only one ascendancy can see and take (Oracle's
+        # "Walk the Paths Not Taken" unlocks ~200 of them).
+        visible = _ref_id(row.get("VisibleForAscendancy"))
+        if visible:
+            name, cls = names.get(visible) or visible, class_of(visible)
+            only_for[row["Id"]] = f"{name} ({cls})" if cls and cls != name else name
     nodes = []
     for graph_id, info in tree.get("passive_info", {}).items():
         if info.get("is_ascendancy_starting_node") or info.get("is_jewel_socket") or info.get("is_icon_only"):
@@ -177,9 +192,38 @@ def load_passives(game):
             "name": info.get("name") or "?",
             "kind": kind,
             "ascendancy": ascendancy.get(info.get("passive_id")),
+            "only_for": only_for.get(info.get("passive_id")),
             "stats": lines,
         })
     return nodes
+
+
+def load_tree_variants(pob_dir):
+    """Per-class and per-ascendancy versions of passive nodes, from PoB's tree.json.
+
+    Class starts are shared (Witch/Sorceress, Ranger/Huntress...), and some nodes
+    there do something else for one class: "Spell Damage" is "Spell and Minion
+    Damage" for a Witch. Abyssal Lich likewise swaps some Lich nodes. The game
+    export doesn't include this mapping, so it comes from PoB.
+
+    Returns {graph id: [option dict]}, each option with "for" (class or
+    ascendancy name), "ascendancy" (bool), and "id"/"name"/"stats" if it changes the node.
+    """
+    path = Path(pob_dir) / "Tree" / "tree.json" if pob_dir else None
+    if not path or not path.exists():
+        return {}
+    nodes = json.loads(path.read_text(encoding="utf-8")).get("nodes", {})
+    variants = {}
+    for graph_id, node in nodes.items():
+        options = node.get("options")
+        if not isinstance(options, dict):   # a list means "pick an attribute", not a variant
+            continue
+        variants[str(graph_id)] = [
+            {"for": key, "ascendancy": "ascendancyName" in opt,
+             "id": opt.get("id"), "name": opt.get("name"), "stats": opt.get("stats") or []}
+            for key, opt in options.items()
+        ]
+    return variants
 
 
 _ESSENCE_TIER = re.compile(r"^(Lesser|Greater|Perfect)\s+")
@@ -193,7 +237,9 @@ def load_essence_links(game, mods_by_id):
     - kind: "verisium" for alloys (their items are named "... Alloy"), else "essence".
     - needs_weight_check: True for "outcome" mods, where the essence picks one of
       several mods depending on the base (e.g. armour vs evasion), so a mod only
-      applies to bases it could normally roll on.
+      applies to bases it could normally roll on. Outcome mods with no positive
+      weight anywhere (e.g. Essence of the Infinite's % attributes) are picked at
+      random, not by base, so they apply to every targeted item type.
     """
     if not (game.tables_dir / "essencemods.datc64.json").exists():
         return
@@ -215,7 +261,8 @@ def load_essence_links(game, mods_by_id):
             yield mods_by_id[direct], name, kind, types, False
         for outcome in _ref_ids(row.get("OutcomeMods")):
             if outcome in mods_by_id:
-                yield mods_by_id[outcome], name, kind, types, True
+                weighted = any(v > 0 for v in mods_by_id[outcome].get("SpawnWeight_Values") or [])
+                yield mods_by_id[outcome], name, kind, types, weighted
 
 
 def build_from_game(game_dir, pob_dir=None) -> Rows:
@@ -296,11 +343,32 @@ def build_from_game(game_dir, pob_dir=None) -> Rows:
             for line in u["implicits"] + u["explicits"]:
                 rows.link(rows.add_modifier(f"unique:{line}", "unique", line), src)
 
-    for node in load_passives(game):
-        src = rows.add_source(
-            f"passive:{node['id']}", "passive", node["name"], node["ascendancy"] or node["kind"],
-        )
-        for line in node["stats"]:
+    variants = load_tree_variants(pob_dir)
+
+    def add_passive(key, name, subtype, lines):
+        src = rows.add_source(key, "passive", name, subtype)
+        for line in lines:
             rows.link(rows.add_modifier(f"passive:{line}", "passive", line), src)
+
+    for node in load_passives(game):
+        kind = node["kind"]
+        subtype = node["ascendancy"] or (f"{kind} · {node['only_for']} only" if node["only_for"] else kind)
+        options = variants.get(node["id"], [])
+        classes = [o for o in options if not o["ascendancy"]]
+        if classes:
+            # The node as shown applies to every class except the ones with their own version.
+            subtype += " · not " + "/".join(o["for"] for o in classes)
+            for o in classes:
+                add_passive(f"passive:{o['id']}", o["name"], f"{kind} · {o['for']} only", o["stats"])
+        for o in options:
+            if not o["ascendancy"]:
+                continue
+            asc_label = subtype.rsplit(" · ", 1)[0] + " · " + o["for"] if " · " in subtype else o["for"]
+            if o["stats"]:
+                # A different node for that ascendancy (Abyssal Lich swaps some Lich nodes).
+                add_passive(f"passive:{o['id']}", o["name"], asc_label, o["stats"])
+            else:
+                subtype += " / " + o["for"]   # same node, also available to it
+        add_passive(f"passive:{node['id']}", node["name"], subtype, node["stats"])
 
     return rows

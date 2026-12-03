@@ -12,7 +12,7 @@ Modifier kinds (how you get the modifier):
   corrupted   Vaal corruption implicit           (ModCorrupted.lua)
   essence     only from Essences
   verisium    only from Verisium alloys (runeforging)
-  special     another crafting source, origin = its tag (Chronomancy, Soul...)
+  special     a pool a socketed rune opens, origin = pool and rune (Chronomancy...)
   implicit    a base item's implicit
   unique      a line on a unique item
   passive     a passive tree stat
@@ -85,9 +85,20 @@ def _add_item_mods(rows, mods, bases):
 
 
 # Tags that mark a special crafting source rather than an item type.
+# Mod pools opened by a socketed rune ("Can roll Chronomancy modifiers"):
+# tag -> (label, rune, item types the rune socket into). From PoB's ModRunes.lua.
+_WEAPONS = {
+    "Claw", "Dagger", "Wand", "Sceptre", "One Hand Sword", "One Hand Axe", "One Hand Mace",
+    "Two Hand Sword", "Two Hand Axe", "Two Hand Mace", "Bow", "Crossbow", "Staff",
+    "Quarterstaff", "Spear", "Flail", "Talisman",
+}
 SPECIAL_TAGS = {
-    "chronomancy": "Chronomancy", "soul": "Soul", "berserking": "Berserking",
-    "decay": "Decay", "marksman": "Marksman", "destruction": "Destruction",
+    "chronomancy": ("Chronomancy", "Uhtred's Sidereus", {"Boots"}),
+    "soul": ("Soul", "Medved's Tending", {"Body Armour"}),
+    "berserking": ("Berserking", "Vorana's Carnage", {"Helmet"}),
+    "decay": ("Decay", "Katla's Gloom", {"Gloves"}),
+    "marksman": ("Marksman", "Kolr's Hunt", {"Gloves"}),
+    "destruction": ("Destruction", "Thrud's Might", _WEAPONS),
 }
 _ITEM_TYPE_WORDS = ("Amulet", "Ring", "Belt")
 
@@ -109,6 +120,10 @@ def _add_unrollable_mod(rows, mod, text, common, bases):
         branch = next((b for b in ("Minion", "Caster") if b in mod_id), None)
         key = rows.add_modifier(f"genesis:{mod_id}", "genesis", text, origin=branch, **common)
         types = {w for w in _ITEM_TYPE_WORDS if f"GenesisTree{w}" in mod_id}
+        if not types:
+            # e.g. GenesisTreeAdditionalMaximumSealsCrafted: weights {default 0, amulet 0}
+            keys = {k for k, _ in mod["weights"]}
+            types = {w for w in _ITEM_TYPE_WORDS if w.lower() in keys}
         for b in bases:
             if b["type"] in types:
                 rows.link(key, f"base:{b['name']}")
@@ -117,8 +132,12 @@ def _add_unrollable_mod(rows, mod, text, common, bases):
     elif "Essence" in mod_id or "essence" in affix_name:
         rows.add_modifier(f"essence:{mod_id}", "essence", text, **common)
     elif positive and positive[0] in SPECIAL_TAGS:
-        rows.add_modifier(f"special:{mod_id}", "special", text,
-                          origin=SPECIAL_TAGS[positive[0]], **common)
+        label, rune, types = SPECIAL_TAGS[positive[0]]
+        key = rows.add_modifier(f"special:{mod_id}", "special", text,
+                                origin=f"{label} · {rune} rune", **common)
+        for b in bases:
+            if b["type"] in types:
+                rows.link(key, f"base:{b['name']}")
     # else: can't appear on any item; leave it out.
 
 
@@ -142,8 +161,8 @@ def _add_desecrated(rows, mods, bases):
 def _add_corrupted(rows, mods, bases):
     for mod in mods:
         text = _affix_text(mod)
-        if not text:
-            continue
+        if not text or not any(v > 0 for _, v in mod["weights"]):
+            continue   # all weights zero: disabled, can't appear
         key = rows.add_modifier(f"corrupted:{mod['id']}", "corrupted", text,
                                 game_id=mod["id"], level=mod["level"])
         for b in bases:

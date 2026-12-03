@@ -73,8 +73,15 @@ def test_unique_desecration_pools_link_to_their_unique(pob_dir):
     assert "desecrated:AbyssModBootsUlamanSuffixDisabled" not in rows.modifiers
 
 
+def test_genesis_craft_without_type_word_uses_its_weight_tag(pob_dir):
+    rows = build(pob_dir)
+    key = "genesis:GenesisTreeSealsCrafted"
+    assert {s for m, s in rows.links if m == key} == {"base:Jade Amulet"}
+
+
 def test_corrupted_mods(pob_dir):
     rows = build(pob_dir)
+    assert "corrupted:CorruptionDisabled" not in rows.modifiers   # all weights zero
     key = "corrupted:CorruptionBeltStrength"
     assert rows.modifiers[key]["kind"] == "corrupted"
     assert ("corrupted:CorruptionBeltStrength", "base:Linen Belt") in rows.links
@@ -135,6 +142,8 @@ def test_special_sources_are_labelled_not_called_normal_affixes(pob_dir):
     assert rows.modifiers["verisium:AlloyThing1"]["kind"] == "verisium"
     assert rows.modifiers["essence:ChanceToAvoidShockEssence2_"]["kind"] == "essence"
     special = rows.modifiers["special:TimeInfluenceIncreasedDuration1"]
-    assert (special["kind"], special["origin"]) == ("special", "Chronomancy")
+    assert (special["kind"], special["origin"]) == ("special", "Chronomancy · Uhtred's Sidereus rune")
+    # The rune only goes in boots, so the mod links to boots and nothing else
+    assert {s for m, s in rows.links if m == "special:TimeInfluenceIncreasedDuration1"} == {"base:Rough Greaves"}
     assert not any(k.startswith("affix:") and ("Alloy" in k or "Essence" in k or "Influence" in k)
                    for k in rows.modifiers)

@@ -56,6 +56,14 @@ After this, every normal affix shown has item types.
 
 **2026-12-02: unique-only desecration pools link to their unique.** Some desecrated mods roll only in a pool tied to one unique, not a base type: `heart_unique_jewel_*` (Heart of the Well), `kulemak_abyss_*` (Grip of Kulemak), `historic_abyss_jewel_1-4` (Undying Hate). They now link to that unique and use its name as the origin, instead of showing "no item types". Mods that nothing can roll are dropped: all-zero weights (disabled) and the `watcher_abyss_suffix` pool, whose unique isn't in the game's unique stash list.
 
+**2026-12-02: rune-opened pools (Chronomancy, Soul...) link to item types.** These mods only roll on items with a rune that says "Can roll X modifiers" socketed in: Uhtred's Sidereus (boots, Chronomancy), Medved's Tending (body armour, Soul), Vorana's Carnage (helmet, Berserking), Katla's Gloom (gloves, Decay), Kolr's Hunt (gloves, Marksman), Thrud's Might (weapons, Destruction). The rune-to-slot map comes from PoB's ModRunes.lua, because the rune tables weren't in the game export. The origin now names the rune.
+
+**2026-12-02: no modifier without a source.** The last unlinked modifiers are fixed: essence "outcome" mods with no spawn weight anywhere (Essence of the Infinite's % attributes, Essence of the Abyss's Mark) are random picks rather than base-dependent, so they link to every item type the essence targets; Genesis crafts whose id has no item word (e.g. AdditionalMaximumSeals) take the type from their zero-weight tag (`amulet`); corruptions with all weights zero are disabled and dropped.
+
+**2026-12-02: Oracle-only passives are marked.** Main-tree nodes with `VisibleForAscendancy` (about 200, unlocked by Oracle's "Walk the Paths Not Taken") show as e.g. "Notable · Oracle (Druid) only". Ascendancy nodes name their class: "Witch ascendancy · Lich" (the class comes from the ascendancy id, e.g. Witch3).
+
+**2026-12-02: class and ascendancy versions of passive nodes.** Class starts are shared (Witch/Sorceress, Ranger/Huntress, ...), and some nodes there do something else for one class: "Spell Damage" is "Spell and Minion Damage" for a Witch. The default node shows "not Witch" and the Witch version is its own entry ("Witch only"); same for Druid and Huntress. Abyssal Lich swaps 13 Lich nodes for its own and shares 4 unchanged ("Lich / Abyssal Lich"). The game export doesn't include this mapping, so it comes from PoB's `Tree/tree.json` node options.
+
 **Item types use the game's classes.** Bucklers, Quarterstaves, Life/Mana Flasks and Charms are their own types instead of PoB's Shield/Staff/Flask.
 
 **Plain SQL with psycopg instead of an ORM.** Fewer layers to explain, and the search query uses Postgres-specific features (trigram operators, window functions) that are clearer as SQL.

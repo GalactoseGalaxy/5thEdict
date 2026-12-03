@@ -9,6 +9,7 @@ return {
 \t["Strength2"] = { type = "Suffix", affix = "of the Wrestler", "+(9-12) to Strength", statOrder = { 992 }, level = 11, group = "Strength", weightKey = { "belt", "default", }, weightVal = { 1, 0 }, modTags = { "attribute" }, },
 \t["MinionLevelBelt"] = { type = "Suffix", affix = "of the Taskmaster", "+2 to Level of all Minion Skills", statOrder = { 1 }, level = 64, group = "MinionLevel", weightKey = { "genesis_tree_minion", "default", }, weightVal = { 1, 0 }, modTags = { "minion" }, },
 \t["EnergyShieldMixed"] = { type = "Prefix", affix = "Shining", "+(8-14) to maximum Energy Shield", statOrder = { 3 }, level = 1, group = "ES", weightKey = { "genesis_tree_minion", "belt", "default", }, weightVal = { 1, 1, 0 }, modTags = { }, },
+\t["GenesisTreeSealsCrafted"] = { type = "Suffix", affix = "of Esh", "Sealed Skills have +1 to maximum Seals", statOrder = { 16 }, level = 1, group = "GS", weightKey = { "default", "amulet", }, weightVal = { 0, 0 }, modTags = { }, },
 \t["GenesisTreeBeltThingCrafted"] = { type = "Suffix", affix = "of Unending", "(35-50)% to gain Something", statOrder = { 4 }, level = 1, group = "G", weightKey = { "default", "belt", }, weightVal = { 0, 0 }, modTags = { }, },
 \t["AlloyThing1"] = { type = "Prefix", affix = "Verisium", "(30-50)% Surpassing Chance to gain a Thing", statOrder = { 5 }, level = 25, group = "AL", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
 \t["ChanceToAvoidShockEssence2_"] = { type = "Suffix", affix = "of the Essence", "(35-38)% chance to Avoid being Shocked", statOrder = { 6 }, level = 1, group = "ES", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
@@ -29,6 +30,7 @@ return {
 
 MOD_CORRUPTED = '''-- generated
 return {
+\t["CorruptionDisabled"] = { type = "Corrupted", affix = "", "(20-30)% increased Weapon Swap Speed", statOrder = { 17 }, level = 1, group = "CD", weightKey = { "default", }, weightVal = { 0 }, modTags = { }, },
 \t["CorruptionBeltStrength"] = { type = "Corrupted", affix = "", "+(5-10) to Strength", statOrder = { 12 }, level = 1, group = "C", weightKey = { "belt", "default", }, weightVal = { 1, 0 }, modTags = { }, },
 }
 '''
@@ -105,6 +107,17 @@ TREE = {
 }
 
 
+BOOTS = '''-- generated
+return function(itemBases)
+
+itemBases["Rough Greaves"] = {
+\ttype = "Boots",
+\ttags = { boots = true, default = true, },
+\treq = { },
+}
+'''
+
+
 @pytest.fixture
 def pob_dir(tmp_path):
     data = tmp_path / "Data"
@@ -116,6 +129,7 @@ def pob_dir(tmp_path):
     (data / "ModCorrupted.lua").write_text(MOD_CORRUPTED, encoding="utf-8")
     (data / "Bases" / "belt.lua").write_text(BELT, encoding="utf-8")
     (data / "Bases" / "amulet.lua").write_text(AMULET, encoding="utf-8")
+    (data / "Bases" / "boots.lua").write_text(BOOTS, encoding="utf-8")
     (data / "Uniques" / "belt.lua").write_text(UNIQUE_BELT, encoding="utf-8")
     (tmp_path / "Tree" / "tree.json").write_text(json.dumps(TREE), encoding="utf-8")
     return tmp_path

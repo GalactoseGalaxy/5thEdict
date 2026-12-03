@@ -57,6 +57,7 @@ MODS = [
     mod("ObiImplicit", "ITEM", "UNIQUE", "item_found_rarity_+%", 20, 30, [], []),
     mod("EssenceBeltLife", "ITEM", "SUFFIX", "base_maximum_life", 40, 50, ["default"], [0], "of the Essence"),
     mod("AlloyAmuletLife", "ITEM", "PREFIX", "base_maximum_life", 10, 20, ["default"], [0], "Verisium"),
+    mod("EssenceStrengthOutcome", "ITEM", "SUFFIX", "base_maximum_life", 7, 10, ["default"], [0], "of the Essence"),
     mod("OldEssenceThing", "ITEM", "SUFFIX", "base_maximum_life", 1, 2, ["default"], [0], "of the Essence"),
 ]
 
@@ -71,6 +72,8 @@ BASES = [
     {"Id": "Metadata/Items/Currency/GreaterEssenceBody", "Name": "Greater Essence of the Body",
      "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
     {"Id": "Metadata/Items/Currency/EssenceMind", "Name": "Essence of the Mind",
+     "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
+    {"Id": "Metadata/Items/Currency/PerfectEssenceAttribute", "Name": "Perfect Essence of the Infinite",
      "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
     {"Id": "Metadata/Items/Currency/AdaptiveAlloy", "Name": "Adaptive Alloy",
      "ItemClass": ref("ItemClasses", "StackableCurrency"), "InheritsFrom": "", "Tags": [], "Implicit_Mods": []},
@@ -95,17 +98,22 @@ ESSENCE_MODS = [
     essence_row("Metadata/Items/Currency/AdaptiveAlloy", "Amulet", "AlloyAmuletLife"),
     # An "outcome" essence: the mod it gives depends on the base, so spawn weights decide
     essence_row("Metadata/Items/Currency/EssenceMind", "AllEquipment", outcomes=["MinionLevelAmulet"]),
+    # Outcome mods with no spawn weights anywhere are random picks, not base-dependent
+    essence_row("Metadata/Items/Currency/PerfectEssenceAttribute", "Amulet", outcomes=["EssenceStrengthOutcome"]),
 ]
 
 PASSIVE_SKILLS = [
     {"Id": "minion_notable", "Ascendancy": None},
     {"Id": "lich_node", "Ascendancy": ref("Ascendancy", "Witch3")},
+    {"Id": "oracle_node", "Ascendancy": None, "VisibleForAscendancy": ref("Ascendancy", "Druid1")},
 ]
 
 TREE = {"passive_info": {
     "100": {"passive_id": "minion_notable", "name": "Lord of the Dead", "is_notable": True,
             "stats": {"minion_skill_gem_level_+": 1}},
     "200": {"passive_id": "lich_node", "name": "Lich Power", "stats": {"base_maximum_life": 20}},
+    "400": {"passive_id": "oracle_node", "name": "Hidden Forms", "is_notable": True,
+            "stats": {"base_maximum_life": 10}},
     "300": {"passive_id": "start", "name": "Start", "is_ascendancy_starting_node": True, "stats": {}},
 }}
 
@@ -115,7 +123,7 @@ def game_dir(tmp_path):
     tables = tmp_path / "tables" / "data" / "balance"
     tables.mkdir(parents=True)
     for name, data in [("mods", MODS), ("baseitemtypes", BASES), ("passiveskills", PASSIVE_SKILLS),
-                       ("ascendancy", [{"Id": "Witch3", "Name": "Lich"}]),
+                       ("ascendancy", [{"Id": "Witch3", "Name": "Lich"}, {"Id": "Druid1", "Name": "Oracle"}]),
                        ("essencemods", ESSENCE_MODS), ("essencetargetitemcategories", ESSENCE_CATEGORIES)]:
         (tables / f"{name}.datc64.json").write_text(json.dumps(data), encoding="utf-8")
     desc = tmp_path / "statdescriptions" / "data" / "statdescriptions"
@@ -159,7 +167,9 @@ def test_affix_genesis_desecrated_corrupted(game_dir):
 def test_passives_with_ascendancy_names(game_dir):
     rows = build_from_game(game_dir)
     assert rows.sources["passive:100"]["subtype"] == "Notable"
-    assert rows.sources["passive:200"]["subtype"] == "Lich"
+    assert rows.sources["passive:200"]["subtype"] == "Witch ascendancy · Lich"
+    # Main-tree node only Oracle can see and allocate
+    assert rows.sources["passive:400"]["subtype"] == "Notable · Oracle (Druid) only"
     assert "passive:300" not in rows.sources
     assert ("passive:+1 to Level of all Minion Skills", "passive:100") in rows.links
 
@@ -182,6 +192,32 @@ def test_outcome_essence_mods_respect_spawn_weights(game_dir):
     assert targets == {"base:Jade Amulet"}   # the mod can't roll on belts, so no belt link
 
 
+def test_unweighted_outcome_essence_mods_link_to_every_target(game_dir):
+    rows = build_from_game(game_dir)
+    key = "essence:EssenceStrengthOutcome:Essence of the Infinite"
+    assert {s for m, s in rows.links if m == key} == {"base:Jade Amulet"}
+
+
 def test_unused_essence_mods_are_dropped(game_dir):
     rows = build_from_game(game_dir)
     assert not any("OldEssenceThing" in k for k in rows.modifiers)
+
+
+def test_class_and_ascendancy_variants_from_pob_tree(game_dir, tmp_path):
+    pob = tmp_path / "pob"
+    (pob / "Tree").mkdir(parents=True)
+    (pob / "Tree" / "tree.json").write_text(json.dumps({"nodes": {
+        # Shared start node: Witches get a different version
+        "100": {"name": "Lord of the Dead", "options": {"Witch": {
+            "id": 101, "name": "Spell and Minion Damage", "stats": ["Minions deal 8% increased Damage"]}}},
+        # Lich node that Abyssal Lich can also take unchanged
+        "200": {"name": "Lich Power", "options": {"Abyssal Lich": {"ascendancyName": "Abyssal Lich"}}},
+        # Attribute choice lists are not variants
+        "400": {"name": "Hidden Forms", "options": [{"id": 1, "name": "Strength", "stats": ["+5 to Strength"]}]},
+    }}), encoding="utf-8")
+    rows = build_from_game(game_dir, pob)
+    assert rows.sources["passive:100"]["subtype"] == "Notable · not Witch"
+    assert rows.sources["passive:101"]["subtype"] == "Notable · Witch only"
+    assert ("passive:Minions deal 8% increased Damage", "passive:101") in rows.links
+    assert rows.sources["passive:200"]["subtype"] == "Witch ascendancy · Lich / Abyssal Lich"
+    assert rows.sources["passive:400"]["subtype"] == "Notable · Oracle (Druid) only"
